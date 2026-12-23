@@ -56,7 +56,13 @@ export async function unpack(s,onProgress){
   }
   return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  }
- const bytes=Uint8Array.from(atob(s),ch=>ch.charCodeAt(0))
+ let bytes
+ if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(s)
+ else{
+  const binary=atob(s)
+  bytes=new Uint8Array(binary.length)
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i)
+ }
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 // Mirror the real skyline, trees, pavilion and bridge on the existing inland water footprint.
@@ -116,7 +122,7 @@ function buildingLevels(scene,buildings){
   const id=mesh.userData.id
   if(!/^(TEACH_|DORM_|CONN_|INFO|HALL|STAFF|ADMIN|CANTEEN|GYM|YOUTH|U01)/.test(id))continue
   const m=mesh.material
-  if(m.transparent||m.map||/窗灯|灯罩|礼堂檐灯|走廊内墙|礼堂绿玻|采光透玻/.test(m.name))continue
+  if(mesh.userData.nearOnly||m.transparent||m.map||/窗灯|灯罩|礼堂檐灯|走廊内墙|礼堂绿玻|采光透玻/.test(m.name))continue
   if(!blocks.has(id))blocks.set(id,[])
   blocks.get(id).push(mesh)
  }
@@ -165,9 +171,10 @@ function buildingLevels(scene,buildings){
  }
  return eye=>{
   for(const {shell,parts,bounds} of levels){
-   const far=bounds.distanceToPoint(eye)>(shell.visible?55:68)&&!parts[0].material.wireframe
+   const distance=bounds.distanceToPoint(eye)
+   const far=distance>(shell.visible?40:48)&&!parts[0].material.wireframe
    shell.visible=far
-   for(const mesh of parts)mesh.visible=!far
+   for(const mesh of parts)mesh.visible=!far&&(mesh.material.name!=='楼梯不锈钢'||distance<28)
   }
  }
 }
@@ -308,7 +315,10 @@ export async function makeScene(canvas,onStage){
    scene.add(mesh)
    continue
   }
-  if(range)closeDetails.push({mesh,range})
+  if(range){
+   mesh.userData.nearOnly=true
+   closeDetails.push({mesh,range})
+  }
   if(m.name==='湖水面'){
    lake=mesh
    mirror=lakeMirror(mesh.geometry,time)
@@ -334,6 +344,23 @@ export async function makeScene(canvas,onStage){
   }
  }
  const waterBounds=[...waterTiles.values()]
+ let mirrorReady=false,preparingMirror=false
+ function updateWater(){
+  // Reflector draws the whole scene into a linear target with different shaders.
+  // Keep normal water visible while those programs link in the background.
+  const near=waterBounds.some(box=>box.distanceToPoint(camera.position)<(box.max.x-box.min.x>14?48:14)&&frustum.intersectsBox(box))
+  if(near&&!preparingMirror){
+   preparingMirror=true
+   if(renderer.extensions.has('KHR_parallel_shader_compile')){
+    const previous=renderer.getRenderTarget()
+    renderer.setRenderTarget(mirror.getRenderTarget())
+    renderer.compileAsync(scene,camera).then(()=>{mirrorReady=true})
+    renderer.setRenderTarget(previous)
+   }else mirrorReady=true
+  }
+  mirror.visible=near&&mirrorReady
+  lake.visible=!mirror.visible
+ }
  // Mirror texture coordinates are stored alongside the previous reflection,
  // so a static camera only needs to refresh moving objects occasionally.
  if(mirror){
@@ -344,7 +371,7 @@ export async function makeScene(canvas,onStage){
    const now=performance.now()
    const stable=lastView.equals(vp)
    const smallPan=camera.position.y>8&&eye.distanceToSquared(camera.position)<16&&orientation.angleTo(camera.quaternion)<.08
-   if(!this.forceUpdate&&(stable||smallPan)&&now-refreshed<(stable?250:100))return
+   if(!this.forceUpdate&&now-refreshed<(stable?250:smallPan?100:50))return
    lastView.copy(vp);eye.copy(camera.position);orientation.copy(camera.quaternion);refreshed=now
    renderMirror.apply(this,args)
   }
@@ -543,6 +570,7 @@ export async function makeScene(canvas,onStage){
   const branchedTrunk=mergeGeometries([mainT,...boughs])
   const n=items.length,pos=[],uv=[],col=[],idx=[]
   const trunks=new T.InstancedMesh(branchedTrunk,trunkMat,n)
+  const distantTrunk=new T.CylinderGeometry(.11,.20,1,6,1,true)
   const sleeves=new T.InstancedMesh(new T.CylinderGeometry(.196,.214,1.02,8),whiteMat,n)
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),shMat,n)
   const cover=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),topMat,n)
@@ -605,7 +633,10 @@ export async function makeScene(canvas,onStage){
    }
    cover.instanceColor.needsUpdate=true
   }
-  return {leafMat,topMat,cover,shadows,setSeason}
+  return {leafMat,topMat,cover,shadows,setSeason,update(altitude){
+   trunks.geometry=altitude>18?distantTrunk:branchedTrunk
+   sleeves.visible=altitude<65
+  }}
  }
  const forest=buildForest(plan.tree_list)
  const classrooms=buildClassrooms(scene,plan.classrooms,pillars)
@@ -703,6 +734,10 @@ export async function makeScene(canvas,onStage){
    renderer.shadowMap.needsUpdate=true
  }
  light(0)
+ // Start linking materials for close views after the first frame, before a camera flight.
+ if(renderer.extensions.has('KHR_parallel_shader_compile')){
+  requestAnimationFrame(()=>renderer.compileAsync(scene,camera))
+ }
  // Match only planted surfaces. Signs, painted courts and tracks keep their own finish.
  const planting=[]
  for(const m of mats){
@@ -736,15 +771,13 @@ export async function makeScene(canvas,onStage){
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)
    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+   forest.update?.(camera.position.y)
    if(forest.cover)forest.cover.visible=camera.position.y>46
    updateLevels(camera.position)
    for(const {mesh,range} of closeDetails)mesh.visible=mesh.geometry.boundingBox.distanceToPoint(camera.position)<range
    camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   if(mirror){
-     mirror.visible=waterBounds.some(box=>box.distanceToPoint(camera.position)<(box.max.x-box.min.x>14?90:32)&&frustum.intersectsBox(box))
-     lake.visible=!mirror.visible
-   }
+   if(mirror)updateWater()
    time.value=t;sky.position.copy(camera.position);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);renderer.render(scene,camera)
  }}
 }

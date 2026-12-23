@@ -155,13 +155,12 @@ export function buildHall(scene,rails){
  ledIm.instanceMatrix.needsUpdate=true
  group.add(ledIm)
 
- // Dynamic interior fill lights (zero cost when camera is outside HALL!).
+ // Keep the light count stable so hiding the hall does not recompile scene shaders.
  const atriumLight=new T.PointLight(0xfff4dc,0,34,1.2)
  atriumLight.position.set(172,10.5,254)
  const lectureLight=new T.PointLight(0xfff3d8,0,30,1.2)
  lectureLight.position.set(171.8,11.0,232)
- group.add(atriumLight,lectureLight)
- scene.add(group)
+ scene.add(group,atriumLight,lectureLight)
 
  const probe=new T.Box3()
  let theme=0

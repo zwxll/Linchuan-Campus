@@ -592,7 +592,8 @@ export function buildClassrooms(scene,rooms){
    bBox.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
    roomCenters.push({x:(x0+x1)/2,y:baseY+2.45,z:zMid,x0,x1,zN,zS,baseY,is302})
    const rcBoxes=[]
-   const batch=is302?'302':floor
+   // Avoid submitting the desks of the entire corridor for one visible room.
+   const batch=is302?'302':floor+'-'+Math.floor((idx-1)/2)
    if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],books:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[]})
    const fl=byFloor.get(batch)
    fl.bounds.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
@@ -938,7 +939,7 @@ export function buildClassrooms(scene,rooms){
   addInst(winGroup,new T.PlaneGeometry(2.60,2.00),winPaneMat,nWins,(im,i,[x,y,z])=>put(im,i,x,y,z,0))
   addInst(winGroup,new T.PlaneGeometry(1.20,.55),transomMat,transoms,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
 
-  // Per-floor furniture & micro-prop groups (tight LOD culling keeps close-ups ultra-smooth!).
+  // Furniture batches span at most two rooms on the same floor.
   for(const fl of byFloor.values()){
    const desksGrp=new T.Group(),microGrp=new T.Group()
    addInst(desksGrp,deskBodyG,furnVCMat,fl.desks,(im,i,[x,y,z])=>put(im,i,x,y,z))
@@ -1002,7 +1003,7 @@ export function buildClassrooms(scene,rooms){
     }
     const fd=fg.bounds.distanceToPoint(eye)
     const inView=!frustum||frustum.intersectsBox(fg.bounds)
-    const floorNear=eye.y<22?Math.abs(eye.y-fg.midY)<5.5:false
+    const floorNear=eye.y<22?Math.abs(eye.y-fg.midY)<3.8:false
     fg.desksGrp.visible=inView&&fd<24&&floorNear
     fg.microGrp.visible=inView&&fd<15&&floorNear
     if(fg.microGrp.visible&&fg.fanMesh){

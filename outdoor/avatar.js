@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Metres, Y up, local forward -Z. Articulation points are in the parent frame.
 const V=T.Vector3,up=new V(0,1,0),pi=Math.PI
@@ -242,6 +243,22 @@ function studentHand(torso,s){
   })
  }}
 }
+// Bake rigid parts in their parent's local space. Animated subgroups stay independent.
+const uniformParts=new T.MeshStandardMaterial({vertexColors:true,roughness:.74})
+function batchRigidParts(parent){
+ // Keep the double-sided shoulder panels, hood and nested lapel trim separate.
+ const parts=parent.children.filter(o=>o.isMesh&&!o.children.length&&o.material.side===T.FrontSide&&o.geometry.attributes.uv)
+ const geometries=parts.map(o=>{
+  o.updateMatrix()
+  const g=o.geometry.clone().applyMatrix4(o.matrix)
+  const color=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3)
+  for(let i=0;i<color.count;i++)o.material.color.toArray(color.array,i*3)
+  g.setAttribute('color',color)
+  return g
+ })
+ parent.remove(...parts)
+ parent.add(new T.Mesh(mergeGeometries(geometries),uniformParts))
+}
 // Classic uniforms share the student skeleton and the existing backpack.
 const navy=0x141c32,coal=0x202126,sunflower=0xffd316
 function classicJersey(torso,tw,td,summer){
@@ -396,6 +413,7 @@ function student(root,girl,view,style=0,wardrobe){
  }
  // The waistband bridges the jacket hem and both trouser legs.
  oval(torso,ink,0,-.052,0,.19*tw,.102,.116)
+ if(view)for(const part of [head,lids,bag.pack,...Object.values(tops)])batchRigidParts(part)
  const sides=[-1,1].map((s,i)=>{
   const leg={side:s,wardrobe,part:'leg'},armTrim={side:s,wardrobe,part:'arm'}
   const thigh=taperLimb(root,ink,.083,.072,leg),shin=taperLimb(root,ink,.073,.052,leg)
@@ -809,7 +827,10 @@ export function campusStudents(scene,camera,frustum,wardrobe){
   const r=v=>Math.round(v*1000)
   return `${g.type}|${n}|${r(a[0])},${r(a[1])},${r(a[2])}|${r(a[n*3-3])},${r(a[n*3-2])},${r(a[n*3-1])}|${r(a[(n>>1)*3])},${r(a[(n>>1)*3+1])}`
  }
- const rigs=[[false,0],[false,1],[false,2],[true,0],[true,1],[true,2]].map(([girl,style])=>{
+ // Each route always uses one rig. Allocate and upload only its own instances.
+ const rigIds=routes.map((_,j)=>((j+Math.floor(j/6))%2)*3+(j*5+Math.floor(j/2))%3)
+ const rigs=[[false,0],[false,1],[false,2],[true,0],[true,1],[true,2]].map(([girl,style],id)=>{
+  const copies=rigIds.filter(k=>k===id).length
   const group=new T.Group(),pose=student(group,girl,null,style,wardrobe),pieces=[]
   group.traverse(o=>{
    if(!o.isMesh)return
@@ -818,13 +839,15 @@ export function campusStudents(scene,camera,frustum,wardrobe){
     let geo=g
     if(g===sphere)geo=new T.SphereGeometry(1,8,6)
     else if(g===tube)geo=new T.CylinderGeometry(1,1,1,6)
+    else if(g===phalanx)geo=new T.CapsuleGeometry(1,2,2,5)
+    else if(g.type==='CylinderGeometry'&&p.heightSegments===6)geo=new T.CylinderGeometry(p.radiusTop,p.radiusBottom,1,7,2)
     else if(g.type==='LatheGeometry')geo=new T.LatheGeometry(p.points.filter((_,i)=>i%6===0),10)
     else if(g.type==='TorusGeometry')geo=new T.TorusGeometry(p.radius,p.tube,5,18)
     else if(g.type==='TubeGeometry')geo=new T.TubeGeometry(p.path,8,p.radius,4)
     batches.set(key,{geo,capacity:0})
    }
    const batch=batches.get(key)
-   batch.capacity+=routes.length
+   batch.capacity+=copies
    pieces.push({o,batch,detail:g===sphere?o.scale.x<.055:g===tube?o.scale.x<.011:g.type==='TubeGeometry'||g===unitBox&&o.scale.x<.05})
   })
   return {group,pose,pieces}
@@ -892,9 +915,8 @@ export function campusStudents(scene,camera,frustum,wardrobe){
    people[j].copy(position)
    const distance=position.distanceTo(camera.position)
    if(distance>180||!frustum.intersectsSphere(bounds))return
-   const girl=(j+Math.floor(j/6))%2
-   const variant=(j*5+Math.floor(j/2))%3
-   const {group,pose,pieces}=rigs[girl*3+variant]
+   const rig=rigIds[j],girl=Math.floor(rig/3),variant=rig%3
+   const {group,pose,pieces}=rigs[rig]
    group.position.copy(position)
    group.rotation.y=(axis==='z'?0:pi/2)+(forward?pi:0)
    group.scale.setScalar(.90+(j%5)*.019)
@@ -911,7 +933,7 @@ export function campusStudents(scene,camera,frustum,wardrobe){
    bagMainCol.set(bp[0]);bagSubCol.set(bp[1]);bagStrapCol.set(bp[2])
    shoeAccCol.set(shoePals[(j+variant*2)%shoePals.length])
    for(const {o,batch,detail} of pieces){
-    if(!o.visible||detail&&distance>32)continue
+    if(!o.visible||detail&&distance>32||o.geometry===phalanx&&distance>12)continue
     const m=batch.mesh
     if(!ride&&o.userData.bike)continue
     m.setMatrixAt(m.count,o.matrixWorld)
@@ -929,7 +951,11 @@ export function campusStudents(scene,camera,frustum,wardrobe){
   })
   contacts.instanceMatrix.needsUpdate=true
   for(const {mesh} of batches.values())if(mesh.count){
-   mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+   for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+    attr.clearUpdateRanges()
+    attr.addUpdateRange(0,mesh.count*attr.itemSize)
+    attr.needsUpdate=true
+   }
   }
  }
 }
