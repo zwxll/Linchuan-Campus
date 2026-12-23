@@ -90,6 +90,8 @@ function readAccessor(gltf, bin, accIdx) {
 }
 
 function getRange(matName, nodeName) {
+  // Keep the dense extruded restroom lettering separate from structural walls.
+  if (/^(男厕|女厕)(\.\d+)?$/.test(nodeName)) return 18
   if (RANGE_95.test(matName)) return 95
   if (RANGE_48.test(nodeName)) return 48
   if (RANGE_105_MAT.test(matName) || RANGE_105_NAME.test(nodeName)) return 105

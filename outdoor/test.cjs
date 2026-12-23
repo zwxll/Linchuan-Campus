@@ -85,7 +85,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.waitForTimeout(600)
   const turned=await state();console.log('turned',turned)
   // The radar draws -yaw, so moving right increases its angle.
-  assert(start[0]&&Math.abs(turned[1]-start[1]-62*.005)<.015,'62 px of mouse movement should turn about 0.31 radians')
+  assert(start[0]&&Math.abs(turned[1]-start[1]-62*.004)<.015,'62 px of mouse movement should turn about 0.248 radians')
   await page.mouse.down();await page.mouse.up()
   assert((await state())[0])
   await page.keyboard.press('Alt')
@@ -142,7 +142,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    await page.waitForTimeout(1850)
    const stats=await page.evaluate(()=>window.sample())
    console.log(word,'[ms, calls, triangles]',stats)
-   assert(stats[1]<400&&stats[2]<900000,word+' exceeded static rendering budget')
+   assert(stats[1]<400&&stats[2]<(word==='总览'?600000:900000),word+' exceeded static rendering budget')
    assert.equal(await page.locator('#world').evaluate(c=>c.width),1220)
    await page.screenshot({path:dir+'perf-'+word+'.jpg',quality:89})
    await page.keyboard.down('ArrowRight')
@@ -204,31 +204,33 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
  }
  if(process.argv.includes('--stairs')){
   await page.click('#walk');await page.click('#depart')
-  await page.click('#mini')
+  await page.click('#search')
   await page.locator('#map').evaluate(map=>{
    const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1100)
    map.onclick({clientX:r.left+r.width/2+96*s,clientY:r.top+r.height/2+8*s})
   })
   await page.waitForTimeout(700)
   await page.mouse.move(230,390);await page.mouse.down()
-  await page.mouse.move(710,390,{steps:8});await page.mouse.up()
+  await page.mouse.move(830,390,{steps:8});await page.mouse.up()
   await shot('stairs-turn')
   const pos=()=>page.evaluate(()=>window.eye)
   console.log(await pos())
   assert((await pos())[1]<3,'camera should stay below the stairwell ceiling')
   await page.keyboard.press('v')
+  await page.keyboard.press('Alt')
+  await page.waitForFunction(()=>!document.pointerLockElement)
   await shot('stairs-first')
   const start=await pos()
-  await page.mouse.move(300,390);await page.mouse.down()
-  // Return to the stair axis with the current 0.005 rad/px mouse gain.
-  await page.mouse.move(1057,390,{steps:8});await page.mouse.up()
+  await page.mouse.move(150,390);await page.mouse.down()
+  // Return to the stair axis with the current 0.004 rad/px mouse gain.
+  await page.mouse.move(1096,390,{steps:8});await page.mouse.up()
   await shot('stairs-up')
   const turned=await pos();console.log({start,turned})
   assert(Math.abs(turned[1]-start[1])<.01&&Math.hypot(turned[0]-start[0],turned[2]-start[2])<.4,'turn around the neck')
   await page.keyboard.down('w');await page.waitForTimeout(2900);await page.keyboard.up('w')
   await shot('stairs-climb')
   assert((await pos())[1]>start[1]+.25)
-  await page.click('#viewMode');await shot('stairs-follow')
+  await page.keyboard.press('v');await shot('stairs-follow')
   assert(await page.isVisible('#front')&&!errors.length)
   return
  }
@@ -251,7 +253,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   const turn=Math.abs((await view()).angle-end.angle)
   console.log({distance,turn})
   assert(distance>0&&distance<55,'overview travel within speed limit')
-  assert(Math.abs(turn-.18)<.02,'120px left drag should turn about 0.18 radians')
+  assert(Math.abs(turn-.144)<.015,'120px left drag should turn about 0.144 radians')
   // Descend from the overview, then drag vertically as in the screen recording.
   await page.keyboard.down('Shift');await page.keyboard.down('q')
   await page.waitForFunction(()=>window.eye?.[1]<4,null,{timeout:75000})
@@ -287,8 +289,8 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   const locked=await page.evaluate(()=>{
    const canvas=document.querySelector('#world')
    window.turnSamples=[]
-   for(let i=1;i<=60;i++)canvas.dispatchEvent(new PointerEvent('pointermove',{
-    pointerType:'mouse',pointerId:1,buttons:1,movementX:90,clientX:630+90*i,clientY:380
+   for(let i=1;i<=60;i++)canvas.dispatchEvent(new MouseEvent('mousemove',{
+    bubbles:true,buttons:1,movementX:90
    }))
    return document.pointerLockElement===canvas
   })
@@ -299,9 +301,11 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   console.log({locked,rotation})
   const samples=await page.evaluate(()=>window.turnSamples)
   assert(samples.some(a=>a>heading&&a<heading+rotation-.001),'mouse burst is spread over frames')
-  assert(Math.abs(rotation-8.1)<.001,'continuous full turn preserves total mouse travel')
+  assert(Math.abs(rotation-6.48)<.001,'continuous full turn preserves total mouse travel')
   assert(Math.hypot(...(await eye()).map((v,i)=>v-anchor[i]))<.001)
-  assert(await page.evaluate(()=>!document.pointerLockElement))
+  assert(locked)
+  await page.keyboard.press('Alt')
+  await page.waitForFunction(()=>!document.pointerLockElement)
   assert(!errors.length);return
  }
  if(process.argv.includes('--bike')){
@@ -456,7 +460,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
  await shot('overview')
  await page.click('#search');await shot('map')
  await page.fill('#query','南门')
- await page.click('#results button')
+ await page.locator('#results').getByRole('button',{name:/^南门/}).click()
  await shot('gate')
  const gateY=()=>page.locator('.tag.sel').evaluate(b=>b.getBoundingClientRect().top)
  const y=await gateY()
@@ -481,14 +485,14 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
  await page.click('#search')
  await page.fill('#query','子正');await page.click('#results button');await shot('school')
  await page.click('#light');await page.click('#light');await shot('night')
- await page.click('#search');await page.fill('#query','南门');await page.click('#results button');await shot('evening')
+ await page.click('#search');await page.fill('#query','南门');await page.locator('#results').getByRole('button',{name:/^南门/}).click();await shot('evening')
  await page.click('#home');await page.click('#light');await page.click('#tour');await page.waitForTimeout(2700)
  await page.click('#tour')
  const cdp=await page.context().newCDPSession(page)
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
  await page.setViewportSize({width:390,height:844})
  await page.click('#home');await shot('mobile')
- await page.click('#mini');await shot('mobileMap')
+ await page.click('#search');await shot('mobileMap')
  await page.keyboard.press('Escape')
  await page.tap('#walk')
  await page.tap('#choices input[value=baby]');await shot('choose-mobile')

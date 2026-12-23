@@ -759,8 +759,8 @@ async function start(){
    return
   }
   if(!walking&&!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
-  pendingYaw-=dx*(walking?.005:.0015)
-  pendingTilt+=dy*(walking?.004:-.00125)
+  pendingYaw-=dx*(walking?.004:.0012)
+  pendingTilt+=dy*(walking?.0032:-.001)
  })
  function unlock(){
   freeLook=false
