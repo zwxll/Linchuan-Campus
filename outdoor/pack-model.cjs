@@ -225,6 +225,24 @@ function encodeGLB(glbBuffer) {
             wNorm[i * 3 + 1] = 1
           }
         }
+        // Give the teaching blocks a projecting stone base. Move all copies of
+        // each corner together so the top, bottom and side faces stay joined.
+        if (/^TEACH_.* · 一层地坪$/.test(nodeName)) {
+          const offsets = new Map()
+          const key = i => wPos[i] + ',' + wPos[i + 2]
+          for (let i = 0; i < wPos.length; i += 3) {
+            const corner = key(i)
+            if (!offsets.has(corner)) offsets.set(corner, [0, 0])
+            const delta = offsets.get(corner)
+            if (Math.abs(wNorm[i]) > .5) delta[0] = Math.sign(wNorm[i]) * .035
+            if (Math.abs(wNorm[i + 2]) > .5) delta[1] = Math.sign(wNorm[i + 2]) * .035
+          }
+          for (let i = 0; i < wPos.length; i += 3) {
+            const [dx, dz] = offsets.get(key(i))
+            wPos[i] += dx
+            wPos[i + 2] += dz
+          }
+        }
         if (isPillar && vc > 0) pillars.push([minX, minY, minZ, maxX, maxY, maxZ])
 
         const indices = iAcc ? iAcc.arr : Uint32Array.from({ length: vc }, (_, i) => i)
