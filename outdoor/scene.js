@@ -714,12 +714,14 @@ export async function makeScene(canvas,onStage){
   }
  }
  let groundTint=0x7d9978,snow
- function setSeason(season){
-  if(season==='winter'&&!snow){
+ function setSnow(amount){
+  if(amount>0&&!snow){
    snow=makeSnow(renderer,buildings,time,evening)
-   scene.add(snow)
+   scene.add(snow.points)
   }
-  if(snow)snow.visible=season==='winter'
+  snow?.setIntensity(amount)
+ }
+ function setSeason(season){
   forest.setSeason?.(season)
   surroundings.setSeason(season)
   groundTint=season==='winter'?0xc6d3dd:season==='autumn'?0xad905d:0x7d9978
@@ -729,7 +731,7 @@ export async function makeScene(canvas,onStage){
   }
   if(mirror)mirror.forceUpdate=true
  }
- return {wardrobe,setSeason,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
+ return {wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)

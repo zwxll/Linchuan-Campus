@@ -24,16 +24,18 @@ function shelterMap(renderer,buildings){
 
 export function makeSnow(renderer,buildings,time,evening){
  const roofs=shelterMap(renderer,buildings)
- const count=matchMedia('(pointer:coarse)').matches?8800:13500
+ // Allocate once and change the draw range without repositioning existing flakes.
+ const normalCount=matchMedia('(pointer:coarse)').matches?8800:13500
+ const count=normalCount*2.5
  const seeds=new Float32Array(count*3)
  for(let i=0;i<seeds.length;i++)seeds[i]=Math.random()
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.BufferAttribute(seeds,3))
  const material=new T.ShaderMaterial({
-  uniforms:{time,evening,roofs:{value:roofs.depthTexture},pixels:{value:1}},
+  uniforms:{time,evening,roofs:{value:roofs.depthTexture},pixels:{value:1},flakeScale:{value:1}},
   transparent:true,depthWrite:false,
   vertexShader:`
-   uniform float time,pixels;
+   uniform float time,pixels,flakeScale;
    uniform sampler2D roofs;
    varying float alpha,spin;
    void main(){
@@ -60,7 +62,7 @@ export function makeSnow(renderer,buildings,time,evening){
     gl_Position=projectionMatrix*eye;
     // The aerial camera uses a long near plane. Keep nearby flakes in view.
     if(cameraPosition.y>60.0)gl_Position.z=max(gl_Position.z,-gl_Position.w);
-    gl_PointSize=clamp((0.035+0.055*size)*pixels/max(1.0,-eye.z),2.5,15.0);
+    gl_PointSize=flakeScale*clamp((0.035+0.055*size)*pixels/max(1.0,-eye.z),2.5,15.0);
    }`,
   fragmentShader:`
    uniform float evening;
@@ -78,5 +80,10 @@ export function makeSnow(renderer,buildings,time,evening){
  snow.frustumCulled=false
  snow.renderOrder=10
  snow.onBeforeRender=()=>{material.uniforms.pixels.value=renderer.domElement.height}
- return snow
+ return {points:snow,setIntensity(amount){
+  // At 50% keep the original density and size. Above that, increase density faster.
+  snow.visible=amount>0
+  geometry.setDrawRange(0,Math.round(normalCount*(amount*1.5+amount*amount)))
+  material.uniforms.flakeScale.value=0.65+0.7*amount
+ }}
 }
