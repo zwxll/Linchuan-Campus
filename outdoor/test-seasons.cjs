@@ -17,7 +17,11 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
     const program=this.getParameter(this.CURRENT_PROGRAM)
     if(!clocks.has(program))clocks.set(program,this.getUniformLocation(program,'time'))
     const clock=clocks.get(program)
-    if(clock){window.snowFrames++;window.snowTime=this.getUniform(program,clock)}
+    if(clock){
+     window.snowFrames++;window.snowTime=this.getUniform(program,clock)
+     window.snowCount=args[1]
+     window.flakeScale=this.getUniform(program,this.getUniformLocation(program,'flakeScale'))
+    }
    }
    return draw.call(this,mode,...args)
   }
@@ -25,7 +29,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.goto(require('node:url').pathToFileURL('../build/outdoor/漫游临川一中.html').href)
  await p.waitForSelector('#load',{state:'detached',timeout:50000})
  const shot=async name=>{await p.waitForTimeout(850);await p.screenshot({path:'../build/outdoor/'+name+'.jpg',quality:93});console.log(name)}
- const select=async (key,id)=>{if(!await p.isVisible('#seasonMenu'))await p.click('#seasons');await p.click('[data-'+key+'='+id+']')}
+ const select=async (key,id)=>{if(!await p.isVisible('#seasonMenu'))await p.click('#seasons');await p.click('[data-'+key+'="'+id+'"]')}
  const season=id=>select('season',id)
  const uniform=id=>select('uniform',id)
  const outfit=async id=>assert.equal(await p.textContent('#uniformName'),await p.textContent('[data-uniform='+id+']'))
@@ -34,7 +38,29 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  const green=await radar()
  await season('autumn');await outfit('autumn');await shot('autumn');assert.notEqual(green,await radar())
  assert.equal(await p.evaluate(()=>snowFrames),0)
+ assert(await p.isHidden('#snowControls'))
  await season('winter');await outfit('winter');await shot('winter')
+ const preset=value=>select('snow',value)
+ const amount=async value=>{
+  assert.equal(await p.inputValue('#snowIntensity'),String(value))
+  assert.equal(await p.textContent('#snowValue'),value+'%')
+ }
+ await amount(50)
+ const normal=await p.evaluate(()=>snowCount)
+ assert(normal>0)
+ await preset(0);await amount(0);await outfit('winter')
+ const stopped=await p.evaluate(()=>snowFrames)
+ await p.waitForTimeout(350)
+ assert.equal(await p.evaluate(()=>snowFrames),stopped)
+ await preset(25);await amount(25)
+ await p.waitForFunction(n=>snowCount>0&&snowCount<n&&flakeScale<1,normal)
+ await preset(100);await amount(100)
+ await p.waitForFunction(n=>snowCount>n&&flakeScale>1,normal)
+ await p.locator('#snowIntensity').press('ArrowLeft')
+ await amount(99)
+ await season('spring');assert(await p.isHidden('#snowControls'))
+ await season('winter');await amount(99)
+ await preset(50);await p.waitForFunction(n=>snowCount===n&&flakeScale===1,normal)
  const snowTime=()=>p.evaluate(()=>window.snowTime)
  await p.waitForFunction(t=>window.snowTime>t,await snowTime())
  await p.keyboard.press('p')
@@ -58,10 +84,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
   await shot('look-'+id)
  }
  await p.setViewportSize({width:375,height:812});await season('spring');await shot('season-mobile')
- await p.setViewportSize({width:820,height:390});await season('winter');await shot('season-landscape')
+ await p.setViewportSize({width:820,height:390});await season('winter')
+ await p.tap('[data-snow="100"]');await amount(100);await shot('season-landscape')
  const box=await p.locator('#seasonMenu').boundingBox()
  assert(box.y+box.height<=390)
  await p.tap('#seasons');await p.tap('#seasons');await p.tap('[data-season=autumn]');await outfit('autumn')
+ await p.reload();await p.waitForSelector('#load',{state:'detached',timeout:50000})
+ await season('winter');await amount(100)
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

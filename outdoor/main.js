@@ -54,7 +54,7 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason}]=await Promise.all([
+ const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -1091,10 +1091,23 @@ async function start(){
  const seasons=$('seasonMenu'),seasonButton=$('seasons')
  let season='spring',uniform='auto'
  const defaults={spring:'summer',summer:'summer',autumn:'autumn',winter:'winter'}
+ const snowSlider=$('snowIntensity'),snowPresets=seasons.querySelectorAll('[data-snow]')
+ try{snowSlider.value=localStorage.getItem('campus.snowIntensity')??'50'}catch{}
+ function applySnow(){
+  const winter=season==='winter'
+  $('snowControls').hidden=!winter
+  $('snowValue').textContent=snowSlider.value+'%'
+  snowSlider.setAttribute('aria-valuetext',snowSlider.value+'%')
+  for(const b of snowPresets)b.setAttribute('aria-pressed',String(b.dataset.snow===snowSlider.value))
+  setSnow(winter?snowSlider.valueAsNumber/100:0)
+ }
+ snowSlider.oninput=applySnow
+ snowSlider.onchange=()=>{try{localStorage.setItem('campus.snowIntensity',snowSlider.value)}catch{}}
  let lastSeason,lastUniform
  function applySeason(){
   if(lastSeason!==season){
    setSeason(season)
+   applySnow()
    paintMap(season)
    chartDraw(false)
    lastSeason=season
@@ -1102,7 +1115,7 @@ async function start(){
   const choice=uniform==='auto'?defaults[season]:uniform
   if(lastUniform!==choice)wardrobe.forEach(change=>change(choice))
   lastUniform=choice
-  for(const b of seasons.querySelectorAll('button')){
+  for(const b of seasons.querySelectorAll('[data-season],[data-uniform]')){
    b.setAttribute('aria-pressed',String(b.dataset.season===season||b.dataset.uniform===uniform))
   }
   $('seasonName').textContent=seasons.querySelector('[data-season="'+season+'"]').textContent+'季'
@@ -1119,6 +1132,12 @@ async function start(){
  seasons.onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
+  if(b.dataset.snow!==undefined){
+   snowSlider.value=b.dataset.snow
+   applySnow()
+   snowSlider.onchange()
+   return
+  }
   if(b.dataset.season)season=b.dataset.season
   if(b.dataset.uniform)uniform=b.dataset.uniform
   applySeason()

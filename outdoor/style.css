@@ -489,6 +489,10 @@ body.sim-landscape.pseudo-full #ui #roomBar{top:12px}
 #schedule #seasons[aria-expanded=true]{background:var(--jade);color:white}
 #seasonMenu{display:block;top:calc(100% + 7px);left:-1px;width:min(260px,calc(100vw - 32px));padding:14px;overflow:auto;max-height:calc(100dvh - 174px)}
 #seasonMenu[hidden]{display:none}
+#snowIntensity{display:block;width:100%;margin:0 0 5px;height:24px;accent-color:var(--jade);cursor:pointer}
+#snowValue{font-variant-numeric:tabular-nums;color:var(--jade)}
+#snowControls .scheduleTitle{margin-bottom:0}
+#schedule #snowControls button{padding:0 4px}
 .seasonRow,.uniformGrid{display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}
 .seasonRow{padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid #dce6dd}
 .uniformGrid{grid-template-columns:repeat(2,1fr)}
@@ -501,3 +505,9 @@ body.sim-landscape.pseudo-full #ui #roomBar{top:12px}
 @media(pointer:coarse) and (orientation:landscape){#seasonMenu{max-height:calc(100dvh - 124px)}}
 body.sim-landscape #schedule{top:60px}
 body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,100vw) - 120px)}
+@media(max-height:480px){
+ #seasonMenu{padding:9px 12px}
+ #seasonMenu .seasonRow{padding-bottom:6px;margin-bottom:6px}
+ #seasonMenu .scheduleTitle{margin-bottom:3px}
+ #snowIntensity{height:19px;margin-bottom:2px}
+}
