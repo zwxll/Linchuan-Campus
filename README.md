@@ -16,7 +16,7 @@
 | ![风雨操场](docs/images/ui-gym.jpg) | ![食堂一层](docs/images/ui-dining.jpg) |
 | 风雨操场 | 食堂一层 |
 
-按 **M** 打开地图，在「可进入」中选择高三 9 班、阶梯教室、风雨操场或食堂。也可以切换到巡游，跟着镜头看一遍校园。首次加载需要下载约 3.3 MB 的模型，建议使用支持 WebGL 2 的现代浏览器。
+按 **M** 打开地图，在「可进入」中选择九班（三教 302）、阶梯教室、风雨操场或食堂。也可以切换到巡游，跟着镜头看一遍校园。首次加载需要下载约 3.3 MB 的模型，建议使用支持 WebGL 2 的现代浏览器。
 
 | 操作 | 快捷键 |
 | --- | --- |
@@ -59,3 +59,23 @@ npm run build
 ```
 
 地图参考 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)、Esri / Vantor。漫游交互参考 [swjtu-3d](https://github.com/mukiiiina/swjtu-3d)。
+
+## 开源说明与版权声明
+
+《漫游临川一中》由 [zwxll](https://github.com/zwxll) 发起，和[参与开发的朋友们](https://github.com/zwxll/Linchuan-Campus/graphs/contributors)一起完成。欢迎在 GitHub 上阅读源码、提交问题和参与改进。
+
+转载、录制漫游视频或发布二次创作时，请保留原有署名，并注明作品来源。可以直接使用下面这行文字。
+
+> 《漫游临川一中》 · zwxll 与项目贡献者 · [项目仓库](https://github.com/zwxll/Linchuan-Campus) · 抖音号 `Vvxxx1223`
+
+本仓库暂未指定开源许可证。涉及代码、模型或素材的再分发及商业使用，请先联系相应权利人确认授权。第三方素材和依赖遵循各自的许可条款。
+
+## 支持主包
+
+如果这趟漫游让你想起了放学时的走廊，或是九班窗外的风景，欢迎给[项目](https://github.com/zwxll/Linchuan-Campus)点一颗 **Star ⭐**，也可以在抖音搜索 **`Vvxxx1223`**，关注校园的新变化。
+
+想请主包喝杯奶茶的话，可以用支付宝扫码。支持完全自愿，校园漫游免费开放。谢谢你回来看看！
+
+<p align="center">
+  <img src="./docs/images/support-alipay.jpg" alt="支付宝扫码支持主包" width="260" />
+</p>

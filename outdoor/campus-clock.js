@@ -1,7 +1,9 @@
 import start from './上课铃声.mp3'
 import end from './下课铃声.mp3'
 
-const morning=470,firstClass=480,finish=1320
+const morning=430,firstClass=480,finish=1320
+const periods=[morning,960,1140],names=['晴昼','落日','夜色']
+const periodAt=m=>m<periods[1]?0:m<periods[2]?1:2
 const format=m=>[Math.floor(m/60),m%60].map(v=>String(v).padStart(2,'0')).join(':')
 function bellAt(m){
  if(m<firstClass||m>finish)return
@@ -17,7 +19,7 @@ export function campusClock(setLight,toast){
  const press=(button,value)=>button.setAttribute('aria-pressed',String(value))
  const slider=$('timeSlider'),run=$('runTime')
  let running=false
- let active=false,automatic=false,rate=10,base=morning,anchor=0,shown=-1,timer
+ let active=false,automatic=false,rate=40,base=morning,anchor=0,shown=-1,timer
  let audio,gain,source,playing,request=0
  const volume=$('bellVolume')
  try{volume.value=localStorage.getItem('campus.bellVolume')??'100'}catch{}
@@ -89,8 +91,8 @@ export function campusClock(setLight,toast){
  }
  function bellStatus(){
   if(!automatic){$('bellStatus').textContent='自动铃声已关';return}
-  let next=shown+10
-  while(next<finish&&!bellAt(next))next+=10
+  let next=shown+1
+  while(next<finish&&!bellAt(next))next++
   $('bellStatus').textContent=shown===finish?'已到 22:00':!running?'已开 · 等待开始':
    '下次 '+format(next)+(bellAt(next)==='start'?' 上课':' 下课')
  }
@@ -105,18 +107,19 @@ export function campusClock(setLight,toast){
  function update(manual=false){
   clearTimeout(timer)
   if(!active)return
-  const current=now(),minute=Math.min(finish,Math.floor(current/10)*10)
+  const current=now(),minute=Math.min(finish,Math.floor(current))
   if(minute!==shown){
    const previous=shown
    shown=minute
    bellStatus()
-   const period=minute<960?0:minute<1140?1:2
+   const period=periodAt(minute),next=(period+1)%periods.length
+   $('light').title='切换至'+names[next]+' · '+format(periods[next])
    setLight(period)
    slider.value=minute
    slider.setAttribute('aria-valuetext',format(minute))
    $('earlier').disabled=minute===morning
    $('later').disabled=minute===finish
-   $('dayPeriod').textContent=format(minute)+' · '+['晴昼','落日','夜色'][period]
+   $('dayPeriod').textContent=format(minute)+' · '+names[period]
    time.querySelector('span').textContent=format(minute)
    if(minute===finish){
     base=finish
@@ -131,24 +134,23 @@ export function campusClock(setLight,toast){
    }
    // A delayed timer may skip a display tick. Play only the latest crossed bell.
    if(!manual&&running&&automatic){
-    for(let m=minute;m>previous;m-=10){
+    for(let m=minute;m>previous;m--){
      const kind=bellAt(m)
      if(kind){play(kind);break}
     }
    }
   }
   // Anchor to elapsed time instead of accumulating timer delays.
-  if(running)timer=setTimeout(update,Math.max(1,Math.ceil((minute+10-now())*60000/rate)))
+  if(running)timer=setTimeout(update,Math.max(1,Math.ceil((minute+1-now())*60000/rate)))
  }
- function setTime(on){
+ function setTime(on,start=false){
   base=Math.min(finish,now())
-  running=false
-  run.textContent=base===finish?'重来':'开始'
+  running=start
+  anchor=performance.now()
+  run.textContent=running?'暂停':base===finish?'重来':'开始'
   active=on
   press(time,on)
   time.title=on?'关闭校园时间':'开启校园时间'
-  $('light').disabled=on
-  $('light').title=on?'光照跟随校园时间':'切换光照'
   shown=-1
   if(!on)setBells(false)
   update(true)
@@ -162,9 +164,14 @@ export function campusClock(setLight,toast){
   run.textContent=running?'暂停':'开始'
   update(true)
  }
+ $('light').onclick=()=>{
+  const next=(periodAt(slider.valueAsNumber)+1)%periods.length
+  seek(periods[next])
+  toast(names[next]+' · '+format(periods[next]))
+ }
  slider.oninput=()=>seek(slider.valueAsNumber)
- $('earlier').onclick=()=>seek(Number(slider.value)-10)
- $('later').onclick=()=>seek(Number(slider.value)+10)
+ $('earlier').onclick=()=>seek(Number(slider.value)-1)
+ $('later').onclick=()=>seek(Number(slider.value)+1)
  run.onclick=()=>{
   if(!active)setTime(true)
   if(shown===finish)seek(morning)
@@ -197,6 +204,16 @@ export function campusClock(setLight,toast){
   menu.hidden=!open
   toggle.setAttribute('aria-expanded',String(open))
  }
+ setTime(true,true)
+ setBells(true)
+ // Unlock scheduled audio on the first gesture, including mobile browsers.
+ function unlockAudio(){
+  if(!automatic||!window.AudioContext)return
+  prepare()
+  for(const event of gestures)document.removeEventListener(event,unlockAudio,true)
+ }
+ const gestures=['click','keydown','touchend']
+ for(const event of gestures)document.addEventListener(event,unlockAudio,true)
  toggle.onclick=()=>expand(menu.hidden)
  document.addEventListener('pointerdown',e=>{
   if(!menu.hidden&&!$('schedule').contains(e.target))expand(false)

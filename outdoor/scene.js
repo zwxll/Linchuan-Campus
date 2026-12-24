@@ -6,6 +6,8 @@ import {campusStudents} from './avatar.js'
 import {buildClassrooms} from './classrooms.js'
 import {buildHall} from './hall.js'
 import {buildSurroundings} from './surroundings.js'
+import {applyFinishDepth} from './finish-depth.js'
+import {winterBranches} from './winter-branches.js'
 import {makeSnow} from './snow.js'
 async function saveCachedModel(url,cacheName,chunks){
  if(!url||!chunks.length)return
@@ -116,7 +118,20 @@ function railSections(g){
 
 // Keep the original meshes for picking and close views. Build a single vertex-coloured
 // shell per distant building from its existing faces, without changing the GLB.
-function buildingLevels(scene,buildings){
+const roofFinish=/^(礼堂天蓝顶|屋顶石板|银灰金属顶|金属屋顶|食堂混凝土顶|深炭平顶|公寓湛蓝顶|泰柏棕红顶|西教蓝灰顶|国际部天蓝顶|看台顶棚灰)$/
+// Distant shells merge roofs and walls into one mesh. Preserve the roof mask
+// when batching so the snow does not disappear as the camera pulls back.
+function snowOnRoofs(material,frostLevel,merged){
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.frostLevel=frostLevel
+  const mask=merged?'roofMask':'1.0'
+  shader.vertexShader=(merged?'attribute float roofMask;':'')+'varying float snowUp;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n snowUp='+mask+'*smoothstep(.45,.95,normal.y);')
+  shader.fragmentShader='varying float snowUp; uniform float frostLevel;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+   '#include <color_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.87,.93),snowUp*frostLevel*frostLevel*.86);')
+ }
+}
+function buildingLevels(scene,buildings,frostLevel){
  const blocks=new Map()
  for(const mesh of buildings){
   const id=mesh.userData.id
@@ -127,14 +142,16 @@ function buildingLevels(scene,buildings){
   blocks.get(id).push(mesh)
  }
  const levels=[],material=new T.MeshLambertMaterial({vertexColors:true})
+ snowOnRoofs(material,frostLevel,true)
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
  for(const parts of blocks.values()){
-  const positions=[],normals=[],colors=[],indices=[]
+  const positions=[],normals=[],colors=[],indices=[],roofMask=[]
   for(const {geometry:g,material:m} of parts){
    if(/楼梯不锈钢|不锈钢栏杆|楼梯踢面|楼梯防滑条|楼梯侧帮|梯间墙裙|楼梯间陶砖隔墙|教室内墙|教室门木|教室地砖|讲台台阶|深灰金属/.test(m.name))continue
    const {position:p,normal:n}=g.attributes,index=g.index.array
    const nArr=n.array,nScale=n.normalized?1/127:1
    const ids=new Int32Array(p.count).fill(-1)
+   const roof=roofFinish.test(m.name)?1:0
    const rgb=m.color.toArray()
    if(/玻璃|浅窗/.test(m.name)){rgb[0]+=.03;rgb[1]+=.045;rgb[2]+=.06}
    function vertex(i){
@@ -143,6 +160,7 @@ function buildingLevels(scene,buildings){
      positions.push(p.getX(i),p.getY(i),p.getZ(i))
      normals.push(nArr[i*3]*nScale,nArr[i*3+1]*nScale,nArr[i*3+2]*nScale)
      colors.push(...rgb)
+     roofMask.push(roof)
     }
     return ids[i]
    }
@@ -163,6 +181,7 @@ function buildingLevels(scene,buildings){
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setAttribute('roofMask',new T.Uint8BufferAttribute(roofMask,1))
   g.setIndex(indices);g.computeBoundingBox()
   const shell=new T.Mesh(g,material)
   shell.castShadow=shell.receiveShadow=true
@@ -218,9 +237,11 @@ export async function makeScene(canvas,onStage){
   img.onload=()=>{netTex.needsUpdate=true;URL.revokeObjectURL(blobUrl)}
   img.src=blobUrl
  }
+ const frostLevel={value:0}
  const mats=decoded.mats.map(info=>{
   const n=info.name,porch=!!info.porch
   const m=new T.MeshStandardMaterial({name:n,roughness:info.rough,metalness:info.metal})
+  applyFinishDepth(m)
   m.color.setRGB(info.color[0],info.color[1],info.color[2])
   if(n==='菱形球网'){
    m.transparent=true;m.opacity=info.opacity
@@ -238,7 +259,9 @@ export async function makeScene(canvas,onStage){
   if(/窗灯|灯罩|礼堂檐灯/.test(n))lamps.add(m)
   const isWater=n.includes('水面')
   let cacheKey=''
-  if(porch||isWater||/灰白幕墙|红叶绿篱|陶砖|砖红|铺装|场地|草坪|玻璃|浅窗|窗灯|礼堂绿玻|走廊内墙|教室地砖|若士楼地砖|礼堂米黄石/.test(n)){
+  if(roofFinish.test(n)){
+   snowOnRoofs(m,frostLevel,false)
+  }else if(porch||isWater||/灰白幕墙|红叶绿篱|陶砖|砖红|铺装|场地|草坪|玻璃|浅窗|窗灯|礼堂绿玻|走廊内墙|教室地砖|若士楼地砖|礼堂米黄石/.test(n)){
    cacheKey=isWater?'water':porch?'hall-stone':n.includes('幕墙')?'curtain':n.includes('绿篱')?'hedge':n==='礼堂绿玻'?'hall-glass':n==='走廊内墙'?'corridor':/玻璃|窗灯|浅窗|翠绿玻璃/.test(n)?'glass':n==='教室地砖'?'tile60':n==='若士楼地砖'?'tile80':n==='礼堂米黄石'?'hall-seam':n.includes('铺装')?'pave':/场地|草坪/.test(n)?'turf':'brick'
    m.onBeforeCompile=shader=>{
     shader.uniforms.clockTime=time;shader.uniforms.evening=evening
@@ -376,7 +399,7 @@ export async function makeScene(canvas,onStage){
    renderMirror.apply(this,args)
   }
  }
- const updateLevels=buildingLevels(scene,buildings)
+ const updateLevels=buildingLevels(scene,buildings,frostLevel)
  const sky=new T.Mesh(new T.SphereGeometry(1650,40,20),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,uniforms:{zen:{value:new T.Color()},edge:{value:new T.Color()},brightness:{value:1},clockTime:time},
    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -463,16 +486,28 @@ export async function makeScene(canvas,onStage){
   const palettes=[
    ['#1a3920','#2a592f','#427a3d','#629a4f'],
    ['#255029','#3d7637','#619e47','#88be58'],
-   ['#7b5c17','#ab8324','#d7ad36','#f3d558'],
+   ['#607639','#ac996f','#ecb9aa','#ffe5d9'],
    ['#183623','#265232','#3c723e','#5b924e'],
    ['#3a5b24','#557e2e','#7ba33b','#a5c653'], // weeping willow (垂柳)
   ]
+  const summer=[
+   ['#123c24','#225a2c','#347236','#548845'],
+   ['#234925','#39632b','#51853a','#7da844'],
+   ['#29572d','#397337','#64953f','#91b950'],
+   palettes[3],['#24532a','#407b32','#72a33b','#90bc52']]
+  const autumn=[
+   ['#76361b','#ac5821','#d5842d','#f6b354'],
+   ['#646328','#98852b','#d2ab33','#f1cc60'],
+   ['#8d3518','#bc4822','#e57623','#ffad35'],
+   palettes[3],['#605c22','#8b8628','#b5a842','#dfbc5d']]
+  let greens=palettes
   const crownSeed=s
-  function paintCrowns(colors){
+  function paintCrowns(season){
+   greens=season==='summer'?summer:season==='autumn'?autumn:palettes
    ac.clearRect(0,0,1024,1024)
    s=crownSeed
-   palettes.forEach((natural,q)=>{
-    const pal=colors||natural
+   greens.forEach((pal,q)=>{
+    if(season==='winter'&&q!==3)return
     const ox=(q%3)*cw,oy=Math.floor(q/3)*ch,cx=ox+cw/2
     if(q===4){
      // Natural rounded weeping willow dome with wispy short trailing fronds (trunk stays visible below).
@@ -515,7 +550,7 @@ export async function makeScene(canvas,onStage){
     for(const [dx,dy,w] of [[0,-165,11],[-68,-115,7],[72,-120,7],[-105,-58,5],[102,-65,5],[-34,-210,5],[38,-205,5]]){
      ac.lineWidth=w;ac.beginPath();ac.moveTo(cx,oy+472);ac.quadraticCurveTo(cx+dx*.4,oy+472+dy*.6,cx+dx,oy+300+dy*.6);ac.stroke()
     }
-    for(let j=0;j<420;j++){
+    for(let j=0;j<(season==='summer'?550:season==='autumn'?245:320);j++){
      const a=rnd()*Math.PI*2,rad=Math.pow(rnd(),.60)
      const lx=cx+Math.cos(a)*rad*(cw*.42)+(rnd()-.5)*22
      const ly=oy+212+Math.sin(a)*rad*175+(rnd()-.5)*20
@@ -527,12 +562,13 @@ export async function makeScene(canvas,onStage){
     }
    })
   }
-  paintCrowns()
+  paintCrowns('spring')
   const treeTex=new T.CanvasTexture(atlas);treeTex.colorSpace=T.SRGBColorSpace;treeTex.anisotropy=4
   const leafMat=new T.MeshLambertMaterial({map:treeTex,alphaTest:.40,side:T.DoubleSide,vertexColors:true})
   leafMat.shadowSide=T.DoubleSide
   leafMat.onBeforeCompile=shader=>{
    shader.uniforms.clockTime=time
+   shader.uniforms.frostLevel=frostLevel
    shader.vertexShader='uniform float clockTime; varying float vAlign;\n'+shader.vertexShader.replace('#include <project_vertex>',`
     float gust=sin(clockTime*1.45+transformed.x*.42+transformed.z*.31)*.65+sin(clockTime*2.35-transformed.x*.19)*.35;
     float lift=clamp((transformed.y-1.8)/7.0,0.0,1.0);
@@ -542,7 +578,7 @@ export async function makeScene(canvas,onStage){
     vec3 fn=normalize(normalMatrix*objectNormal);
     vAlign=abs(dot(fn,normalize(mvPosition.xyz)));
    `)
-   shader.fragmentShader='varying float vAlign;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vAlign<.16)discard;')
+   shader.fragmentShader='uniform float frostLevel; varying float vAlign;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(vAlign<.16)discard; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.89,.94),frostLevel*smoothstep(.024,.17,diffuseColor.g)*.83);')
   }
   const topCan=document.createElement('canvas');topCan.width=topCan.height=192
   const tc=topCan.getContext('2d')
@@ -557,7 +593,7 @@ export async function makeScene(canvas,onStage){
   const sc=shCan.getContext('2d'),sg=sc.createRadialGradient(48,48,0,48,48,47)
   sg.addColorStop(0,'#0e1b08c8');sg.addColorStop(.3,'#1220107a');sg.addColorStop(.74,'#1825102c');sg.addColorStop(1,'#18251000')
   sc.fillStyle=sg;sc.fillRect(0,0,96,96)
-  const shMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(shCan),transparent:true,depthWrite:false,opacity:.78})
+  const shMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(shCan),transparent:true,depthWrite:false,opacity:.68})
   const trunkMat=new T.MeshLambertMaterial({color:0x4a3728})
   const whiteMat=new T.MeshLambertMaterial({color:0xebe6d8})
   // Branched trunk geometry: tapered main trunk + 3 diverging upper boughs.
@@ -568,7 +604,7 @@ export async function makeScene(canvas,onStage){
    return bg
   })
   const branchedTrunk=mergeGeometries([mainT,...boughs])
-  const n=items.length,pos=[],uv=[],col=[],idx=[]
+  const cards=6,n=items.length,pos=[],uv=[],col=[],idx=[]
   const trunks=new T.InstancedMesh(branchedTrunk,trunkMat,n)
   const distantTrunk=new T.CylinderGeometry(.11,.20,1,6,1,true)
   const sleeves=new T.InstancedMesh(new T.CylinderGeometry(.196,.214,1.02,8),whiteMat,n)
@@ -581,7 +617,6 @@ export async function makeScene(canvas,onStage){
    const u0=(spIdx%3)/3,v0=spIdx<3?.5:0
    const shade0=.82+rnd()*.24
    const c=new T.Color(shade0*(.94+rnd()*.1),shade0,shade0*(.92+rnd()*.1))
-   const cards=6
    for(let j=0;j<cards;j++){
     const th=ang+j*Math.PI/cards,cs=Math.cos(th),sn=Math.sin(th),st=pos.length/3
     const pitch=spIdx===4?(j%2===0?.22:-.24):(j%2===0?.24:-.28)
@@ -603,7 +638,7 @@ export async function makeScene(canvas,onStage){
    shadows.setMatrixAt(k,dummy.matrix)
    dummy.position.set(x,h*.75,z);dummy.rotation.set(0,ang,0);dummy.scale.set(w*.86,1,w*.82);dummy.updateMatrix()
    cover.setMatrixAt(k,dummy.matrix)
-   tint.setHSL(spIdx===2?.12+rnd()*.03:spIdx===4?.21+rnd()*.03:.24+rnd()*.06,spIdx===2?.68:spIdx===4?.46:.36+rnd()*.14,spIdx===2?.52:spIdx===4?.42:.30+rnd()*.13,T.SRGBColorSpace)
+   tint.set(greens[spIdx][2+k%2])
    cover.setColorAt(k,tint)
   })
   const fg=new T.BufferGeometry()
@@ -616,25 +651,44 @@ export async function makeScene(canvas,onStage){
   foliage.receiveShadow=trunks.receiveShadow=sleeves.receiveShadow=true
   cover.visible=false
   scene.add(trunks,sleeves,foliage,shadows,cover)
-  // Keep canopy geometry and all wind animation unchanged across seasons.
-  const original=cover.instanceColor.array.slice()
-  const colors={autumn:['#ae6415','#e69a12','#ffd134','#ffed87'],winter:['#9cb4c8','#c4d7e5','#eaf4fe','#ffffff']}
-  let current
-  function setSeason(season){
-   const palette=colors[season]
-   if(current===palette)return
-   current=palette
-   paintCrowns(palette)
-   treeTex.needsUpdate=true
-   if(!palette)cover.instanceColor.array.set(original)
-   else for(let i=0;i<n;i++){
-    tint.set(palette[2+i%2])
-    cover.setColorAt(i,tint)
+  // Species 3 keeps its leaves. Hide both the side cards and the aerial
+  // canopy over deciduous trees, so bare branches also show from above.
+  const evergreen=items.map(t=>t[3]===3)
+  const leafyIndex=fg.index
+  const winterIndex=new T.BufferAttribute(leafyIndex.array.filter((_,i)=>evergreen[Math.floor(i/(cards*6))]),1)
+  const allTops=cover.instanceMatrix.array.slice()
+  let bare,current='spring'
+  const snowTint=new T.Color('#dce8ed')
+  function frost(amount){
+   bare.frost(amount)
+   for(let i=0;i<n;i++)if(evergreen[i]){
+    cover.setColorAt(i,tint.set('#385943').lerp(snowTint,amount*.66))
    }
    cover.instanceColor.needsUpdate=true
   }
-  return {leafMat,topMat,cover,shadows,setSeason,update(altitude){
-   trunks.geometry=altitude>18?distantTrunk:branchedTrunk
+  function setSeason(season){
+   if(current===season)return
+   current=season
+   const winter=season==='winter'
+   if(winter&&!bare){
+    bare=winterBranches(items.filter((_,i)=>!evergreen[i]))
+    scene.add(bare.mesh)
+   }
+   if(bare)bare.mesh.visible=winter
+   fg.setIndex(winter?winterIndex:leafyIndex)
+   paintCrowns(season)
+   treeTex.needsUpdate=true
+   shMat.opacity=winter?.34:season==='summer'?.86:.68
+   cover.instanceMatrix.array.set(allTops)
+   for(let i=0;i<n;i++){
+    if(winter&&!evergreen[i])cover.instanceMatrix.array.fill(0,i*16,i*16+16)
+    const palette=greens[items[i][3]]||greens[0]
+    cover.setColorAt(i,tint.set(palette[2+i%2]))
+   }
+   cover.instanceMatrix.needsUpdate=cover.instanceColor.needsUpdate=true
+  }
+  return {leafMat,topMat,cover,shadows,setSeason,frost,update(altitude){
+   trunks.geometry=current==='winter'?mainT:altitude>18?distantTrunk:branchedTrunk
    sleeves.visible=altitude<65
   }}
  }
@@ -702,6 +756,20 @@ export async function makeScene(canvas,onStage){
    glints.instanceMatrix.needsUpdate=true
  })
  scene.add(glow)
+ let lightPeriod=0
+ function daylight(){
+  const winter=seasonName==='winter',summer=seasonName==='summer',autumn=seasonName==='autumn'
+  const u=sky.material.uniforms,i=lightPeriod
+  const [c,p,,,,fog,zen,density,cloud]=themes[i]
+  const daytime=i===0
+  sun.color.set(daytime&&winter?0xfff8f0:daytime&&autumn?0xffdfa8:c)
+  sun.intensity=daytime&&winter?2.04:p
+  sun.position.set(i===1?-510:330,i===1?222:winter?285:summer?610:autumn?385:470,392)
+  u.zen.value.set(daytime&&winter?0x92acc6:daytime&&summer?0x327fd0:zen)
+  u.edge.value.set(fog)
+  u.brightness.value=cloud
+  scene.fog.base=density*(winter?1.12:1)
+ }
  const themes=[
    [0xfff0d4,2.48,0xdaf0ff,0xd8c9ae,1.24,0xcce4f5,0x4b96df,.00074,1],
    [0xffae63,2.45,0xffe2ca,0xe8b094,1.22,0xffd4ae,0x7781be,.00115,.68],
@@ -719,11 +787,10 @@ export async function makeScene(canvas,onStage){
    if(forest.topMat)forest.topMat.color.set([0xffffff,0xffd4aa,0x758c9d][i])
    if(forest.shadows)forest.shadows.visible=i!==2
    if(mirror)mirror.material.uniforms.color.value.set([0x4b7064,0x4d4b30,0x142629][i])
-   const [c,p,up,down,b,fog,zen,density,cloud]=themes[i]
-   sun.color.set(c);sun.intensity=p;sun.position.set(i===1?-510:330,i===1?222:470,392)
+   const [,,up,down,b,fog,,density]=themes[i]
    hemi.color.set(up);hemi.groundColor.set(down);hemi.intensity=b
    scene.fog=new T.FogExp2(fog,density);scene.fog.base=density
-   const u=sky.material.uniforms;u.zen.value.set(zen);u.edge.value.set(fog);u.brightness.value=cloud
+   lightPeriod=i;daylight()
    evening.value=[0,.21,1][i]
    for(const m of lamps){
      const fixture=/灯罩|檐灯/.test(m.name)
@@ -733,39 +800,48 @@ export async function makeScene(canvas,onStage){
    if(mirror)mirror.forceUpdate=true
    renderer.shadowMap.needsUpdate=true
  }
- light(0)
  // Start linking materials for close views after the first frame, before a camera flight.
  if(renderer.extensions.has('KHR_parallel_shader_compile')){
   requestAnimationFrame(()=>renderer.compileAsync(scene,camera))
  }
- // Match only planted surfaces. Signs, painted courts and tracks keep their own finish.
+ // Tint planted surfaces only. Keep buildings and sports markings legible.
  const planting=[]
  for(const m of mats){
   const lawn=/^(场地|草坪|庭院草坪)$/.test(m.name)
   const tree=/^香樟/.test(m.name)
   if(lawn||tree||/花坛深绿|连廊灌木深|溪岸灌木|溪岸芦苇|金叶女贞|绿篱/.test(m.name)){
-   planting.push({m,original:m.color.clone(),autumn:lawn?0xc19a50:tree?0xffc32e:0xb68724,
-    winter:lawn?0xd8e3eb:tree?0xf7fbff:0xc3d5df})
+   planting.push({m,spring:m.color.clone(),summer:m.color.clone().multiplyScalar(.79),
+    autumn:new T.Color(lawn?0xafa35e:tree?0x476638:0x897838),
+    winter:new T.Color(lawn?0x969260:tree?0x304e39:0x626b43),coverage:lawn?.92:tree?.38:.65})
   }
  }
- let groundTint=0x7d9978,snow
+ let groundTint=0x7d9978,snow,seasonName='spring'
+ const snowColor=new T.Color(0xe3ecf2)
  function setSnow(amount){
   if(amount>0&&!snow){
    snow=makeSnow(renderer,buildings,time,evening)
    scene.add(snow.points)
   }
   snow?.setIntensity(amount)
- }
- function setSeason(season){
-  forest.setSeason?.(season)
-  surroundings.setSeason(season)
-  groundTint=season==='winter'?0xc6d3dd:season==='autumn'?0xad905d:0x7d9978
-  for(const item of planting){
-   if(item[season])item.m.color.setHex(item[season])
-   else item.m.color.copy(item.original)
+  frostLevel.value=amount
+  if(seasonName==='winter'){
+   forest.frost?.(amount)
+   surroundings.setSnow(amount)
+   groundTint=new T.Color(0x878663).lerp(snowColor,amount*.78).getHex()
+   for(const item of planting)item.m.color.copy(item.winter).lerp(snowColor,amount*item.coverage)
   }
   if(mirror)mirror.forceUpdate=true
  }
+ function setSeason(season){
+  seasonName=season
+  forest.setSeason?.(season)
+  surroundings.setSeason(season)
+  groundTint=season==='autumn'?0xad965e:season==='summer'?0x648358:0x7d9978
+  for(const item of planting)item.m.color.copy(item[season])
+  daylight()
+  renderer.shadowMap.needsUpdate=true
+ }
+ light(0)
  return {wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))

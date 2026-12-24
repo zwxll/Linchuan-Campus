@@ -112,20 +112,20 @@ function makeMultimediaTex(mode=1){
   x.fillStyle=bg;x.fillRect(0,0,768,512)
   x.fillStyle='rgba(255,255,255,0.08)';x.fillRect(0,0,768,44)
   x.fillStyle='#ffe28a';x.font='bold 20px "Microsoft YaHei",sans-serif'
-  x.fillText('高三9班 · 智慧课堂互动屏',22,29)
+  x.fillText('九班 · 智慧课堂互动屏',22,29)
   x.fillStyle='#9fc4ee';x.font='16px "Microsoft YaHei",sans-serif'
   x.fillText('距高考 168 天',618,29)
   x.fillStyle='rgba(250,247,238,0.96)';x.fillRect(46,72,676,356)
   x.fillStyle='#1d4b3b';x.fillRect(46,72,676,58)
   x.fillStyle='#ffffff';x.font='bold 28px "Microsoft YaHei",sans-serif';x.textAlign='center'
-  x.fillText('以梦为马 · 不负韶华 —— 高三9班晨读提纲',384,110)
+  x.fillText('以梦为马 · 不负韶华 —— 九班晨读提纲',384,110)
   x.textAlign='left';x.fillStyle='#243642';x.font='bold 22px "Microsoft YaHei",sans-serif'
   x.fillText('今日重点任务',82,174)
   x.font='20px "Microsoft YaHei",sans-serif';x.fillStyle='#334955'
   const tasks=['1. 语文：《赤壁赋》《琵琶行》背诵抽查','2. 数学：导数压轴题综合演练（P78）','3. 英语：高频词汇 50 个 + 读后续写讲评','4. 理综：限时 45 分钟选择题专项训练']
   tasks.forEach((ln,i)=>x.fillText(ln,82,222+i*48))
   x.fillStyle='#0c1118';x.fillRect(0,446,768,42)
-  x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText('高三9班  WiFi  07:30',612,472)
+  x.fillStyle='#cfd8e4';x.font='15px sans-serif';x.fillText('九班  WiFi  07:30',612,472)
   x.fillStyle='#14181e';x.fillRect(0,488,768,24)
   x.fillStyle='#39e56a';x.fillRect(736,497,8,6)
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
@@ -269,7 +269,7 @@ function makeClass302PlaqueTex(){
  x.strokeStyle='rgba(230,237,232,0.55)';x.lineWidth=2;x.strokeRect(20,20,344,120)
  x.textAlign='center';x.textBaseline='middle'
  x.fillStyle='#f8faf8';x.font='bold 66px "Microsoft YaHei",sans-serif'
- x.fillText('高三9班',192,84)
+ x.fillText('九班',192,84)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
@@ -613,7 +613,7 @@ export function buildClassrooms(scene,rooms){
    const rb=new T.Mesh(new T.PlaneGeometry(3.8,1.18),rearBbMat)
    rb.position.set(x0+.17,baseY+1.80,zMid);rb.rotation.y=Math.PI/2;mid.add(rb)
 
-   // Corridor door plaque: custom "高三9班" for TEACH_W2 302, generic 101–605 otherwise.
+   // Corridor door plaque: custom "九班" for TEACH_W2 302, generic 101–605 otherwise.
    if(is302){
     const pq=new T.Mesh(new T.PlaneGeometry(.74,.28),plaque302Mat)
     pq.position.set(doorFrontX,baseY+2.62,-ysFront+.12);mid.add(pq)
@@ -669,7 +669,7 @@ export function buildClassrooms(scene,rooms){
     transoms.push([dX,zf+2.625,dz])
    }
 
-   // Build exclusive interactive rig for TEACH_W2 302 (高三9班).
+   // Build exclusive interactive rig for TEACH_W2 302 (九班).
    if(is302){
     const g302=new T.Group(),pickables=[]
     const tag302=(obj,id)=>{obj.traverse(o=>{if(o.isMesh){o.userData.room302=id;pickables.push(o)}});return obj}
@@ -850,21 +850,21 @@ export function buildClassrooms(scene,rooms){
        if(st[id]&&playerPos&&Math.abs(playerPos.x-dx)<.72&&Math.abs(playerPos.z-dz)<.58)
         return {ok:false,msg:'请先离开门口再关门'}
        st[id]=!st[id]
-       return {ok:true,msg:`高三9班 · 已${st[id]?'打开':'关闭'}${id==='frontDoor'?'前门':'后门'}`}
+       return {ok:true,msg:`九班 · 已${st[id]?'打开':'关闭'}${id==='frontDoor'?'前门':'后门'}`}
       }
       if(id==='ac'){
        st.ac=!st.ac;wind.visible=st.ac;panel.material.map=st.ac?onTex:offTex
        return {ok:true,msg:st.ac?'空调已开启 · 26°C':'空调已关闭'}
       }
-      if(id==='light'){st.light=!st.light;applySwitchVisual();return {ok:true,msg:`高三9班 · 已${st.light?'开灯':'关灯'}`}}
-      if(id==='fan'){st.fan=!st.fan;applySwitchVisual();return {ok:true,msg:`高三9班 · 已${st.fan?'开启':'关闭'}吊扇`}}
-      if(id==='curtain'){st.curtain=!st.curtain;return {ok:true,msg:`高三9班 · 已${st.curtain?'拉上':'拉开'}窗帘`}}
-      if(id==='board'){st.board=!st.board;return {ok:true,msg:`高三9班 · 已${st.board?'拉开':'合上'}黑板`}}
+      if(id==='light'){st.light=!st.light;applySwitchVisual();return {ok:true,msg:`九班 · 已${st.light?'开灯':'关灯'}`}}
+      if(id==='fan'){st.fan=!st.fan;applySwitchVisual();return {ok:true,msg:`九班 · 已${st.fan?'开启':'关闭'}吊扇`}}
+      if(id==='curtain'){st.curtain=!st.curtain;return {ok:true,msg:`九班 · 已${st.curtain?'拉上':'拉开'}窗帘`}}
+      if(id==='board'){st.board=!st.board;return {ok:true,msg:`九班 · 已${st.board?'拉开':'合上'}黑板`}}
       if(id==='screen'){
        st.screen=st.screen===1?2:st.screen===2?0:1
        if(st.screen>0&&!st.board)st.board=true
        applyScreen()
-       return {ok:true,msg:st.screen===0?'高三9班 · 多媒体已息屏':st.screen===2?'高三9班 · 切换晨读课件':'高三9班 · 切换数学课件'}
+       return {ok:true,msg:st.screen===0?'九班 · 多媒体已息屏':st.screen===2?'九班 · 切换晨读课件':'九班 · 切换数学课件'}
       }
       return {ok:false,msg:''}
      },

@@ -105,7 +105,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.click('#search')
   await page.click('#enterablePlaces')
   assert.deepStrictEqual((await page.locator('#results button > span').allTextContents()).sort(),
-   ['高三9班 · 三教302','阶梯教室 · 若士楼','风雨操场','食堂'].sort())
+   ['九班 · 三教302','阶梯教室 · 若士楼','风雨操场','食堂'].sort())
   for(const [name,x,z,dir] of [['风雨操场',-89,11,1],['食堂',1,9,-1]]){
    await page.locator('#results button').filter({hasText:name}).click()
    await page.waitForFunction(([x,z])=>Math.abs(window.center[0]-280-x)<.1&&Math.abs(window.center[1]-170-z)<.1,[x,z])
@@ -118,7 +118,10 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.fill('#query','教学楼')
   const names=await page.locator('#results button').allTextContents()
   assert.deepStrictEqual(names.slice(0,4).map(n=>n[1]),['四','三','二','一'])
-  await page.fill('#query','302')
+  for(const query of ['九班','高三9班','302']){
+   await page.fill('#query',query)
+   assert.equal(await page.locator('#results button > span').first().innerText(),'九班 · 三教302')
+  }
   await page.click('#results button')
   await page.waitForSelector('#ui.in-302')
   const pos=await page.evaluate(()=>window.center)
@@ -158,7 +161,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
  if(process.argv.includes('--wall')){
   await page.click('#walk');await page.click('#depart')
   const approach=async x=>{
-   await page.click('#mini')
+   await page.click('#search')
    await page.locator('#map').evaluate((map,x)=>{
     const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1100)
     map.onclick({clientX:r.left+r.width/2+2*x*s,clientY:r.top+r.height/2+32*s})
@@ -458,6 +461,12 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   return
  }
  await shot('overview')
+ assert.equal(await page.locator('#marks .tag:visible').count(),0,'landmarks start hidden')
+ await page.click('#tags')
+ await page.waitForSelector('#marks .tag:visible')
+ await page.click('#tags')
+ await page.waitForSelector('#marks .tag:visible',{state:'hidden'})
+ await page.click('#tags')
  await page.click('#search');await shot('map')
  await page.fill('#query','南门')
  await page.locator('#results').getByRole('button',{name:/^南门/}).click()
@@ -484,7 +493,11 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
  await page.keyboard.press('f')
  await page.click('#search')
  await page.fill('#query','子正');await page.click('#results button');await shot('school')
- await page.click('#light');await page.click('#light');await shot('night')
+ await page.click('#light')
+ assert.match(await page.textContent('#campusTime span'),/^16:/)
+ await page.click('#light')
+ assert.match(await page.textContent('#campusTime span'),/^19:/)
+ await shot('night')
  await page.click('#search');await page.fill('#query','南门');await page.locator('#results').getByRole('button',{name:/^南门/}).click();await shot('evening')
  await page.click('#home');await page.click('#light');await page.click('#tour');await page.waitForTimeout(2700)
  await page.click('#tour')

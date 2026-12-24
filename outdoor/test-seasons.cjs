@@ -11,6 +11,13 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.addInitScript(()=>{
   const gl=WebGL2RenderingContext.prototype,draw=gl.drawArrays
   const clocks=new WeakMap()
+  // A winter-only branch mesh replaces the leaf cards of 335 deciduous trees.
+  window.branchFrames=0
+  const instanced=gl.drawElementsInstanced
+  gl.drawElementsInstanced=function(mode,count,type,offset,instances){
+   if(instances===335&&count>500)window.branchFrames++
+   return instanced.call(this,mode,count,type,offset,instances)
+  }
   window.snowFrames=0
   gl.drawArrays=function(mode,...args){
    if(mode===this.POINTS){
@@ -36,6 +43,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await season('spring');await shot('green')
  const radar=()=>p.locator('#radar').evaluate(c=>c.toDataURL())
  const green=await radar()
+ await season('summer');await shot('summer');const summer=await radar();assert.notEqual(green,summer)
  await season('autumn');await outfit('autumn');await shot('autumn');assert.notEqual(green,await radar())
  assert.equal(await p.evaluate(()=>snowFrames),0)
  assert(await p.isHidden('#snowControls'))
@@ -48,13 +56,16 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await amount(50)
  const normal=await p.evaluate(()=>snowCount)
  assert(normal>0)
+ assert(await p.evaluate(()=>branchFrames>0))
+ const snowy=await radar()
  await preset(0);await amount(0);await outfit('winter')
+ await shot('winter-dry');assert.notEqual(snowy,await radar())
  const stopped=await p.evaluate(()=>snowFrames)
  await p.waitForTimeout(350)
  assert.equal(await p.evaluate(()=>snowFrames),stopped)
  await preset(25);await amount(25)
  await p.waitForFunction(n=>snowCount>0&&snowCount<n&&flakeScale<1,normal)
- await preset(100);await amount(100)
+ await preset(100);await amount(100);await shot('winter-snow')
  await p.waitForFunction(n=>snowCount>n&&flakeScale>1,normal)
  await p.locator('#snowIntensity').press('ArrowLeft')
  await amount(99)
@@ -69,7 +80,10 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  assert.equal(await snowTime(),frozen)
  await p.keyboard.press('p')
  await p.waitForFunction(t=>window.snowTime>t,frozen)
- await season('summer');assert.equal(green,await radar())
+ await season('summer');assert.equal(summer,await radar())
+ const bareFrames=await p.evaluate(()=>branchFrames)
+ await p.waitForTimeout(400)
+ assert.equal(await p.evaluate(()=>branchFrames),bareFrames)
  const frames=await p.evaluate(()=>snowFrames)
  await p.waitForTimeout(350)
  assert.equal(await p.evaluate(()=>snowFrames),frames)
