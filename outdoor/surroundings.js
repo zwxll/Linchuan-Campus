@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {winterBranches} from './winter-branches.js'
 
 // Photo-matched urban surroundings strictly outside the campus boundary and outer roads.
 export function buildSurroundings(scene, plan) {
@@ -421,7 +422,7 @@ export function buildSurroundings(scene, plan) {
     const t = i / 17
     pushT(-182 - t * 110, 315 - t * 412, 8.0 + rnd() * 2.2)  // Outer west river bank
   }
-  let setSeason=()=>{}
+  let setSeason=()=>{},setSnow=()=>{}
   if (bTrees.length) {
     const tTrunks = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.26, 1, 7), new T.MeshLambertMaterial({ color: 0x4d3b2c }), bTrees.length)
     const tCrowns = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ color: 0xffffff }), bTrees.length * 3)
@@ -439,17 +440,39 @@ export function buildSurroundings(scene, plan) {
         tCrowns.setColorAt(i * 3 + k, col.setHex(greens[(i + k) % greens.length]))
       })
     })
+    const crowns=tCrowns.instanceMatrix.array.slice()
+    let bare
     setSeason=season=>{
-      const colors=season==='autumn'?[0xf7b90c,0xe89711,0xffdf38,0xfcca1d]:
-        season==='winter'?[0xe2edf8,0xffffff,0xbecfe5,0xf5fbff]:greens
-      for(let i=0;i<tCrowns.count;i++)tCrowns.setColorAt(i,col.setHex(colors[(Math.floor(i/3)+i%3)%4]))
+      const winter=season==='winter'
+      if(winter&&!bare){
+        bare=winterBranches(bTrees.filter((_,i)=>i%3).map(({x,z,h})=>[x,z,h]))
+        group.add(bare.mesh)
+      }
+      if(bare)bare.mesh.visible=winter
+      const colors=season==='autumn'?[0xa46528,0xce912e,0xb65021,0xe8bd57]:
+        season==='summer'?[0x28572c,0x366931,0x1d492c,0x467735]:greens
+      tCrowns.instanceMatrix.array.set(crowns)
+      for(let i=0;i<tCrowns.count;i++){
+        const tree=Math.floor(i/3)
+        if(winter&&tree%3)tCrowns.instanceMatrix.array.fill(0,i*16,i*16+16)
+        tCrowns.setColorAt(i,col.setHex((tree%3?colors:greens)[(tree+i%3)%4]))
+      }
+      tCrowns.instanceMatrix.needsUpdate=tCrowns.instanceColor.needsUpdate=true
+    }
+    setSnow=amount=>{
+      if(!bare?.mesh.visible)return
+      bare.frost(amount)
+      const snow=new T.Color(0xd8e2ed)
+      for(let i=0;i<tCrowns.count;i+=9)for(let j=0;j<3;j++){
+        tCrowns.setColorAt(i+j,col.setHex(greens[(i/3+j)%4]).lerp(snow,amount*(j?.34:.66)))
+      }
       tCrowns.instanceColor.needsUpdate=true
     }
     group.add(tTrunks, tCrowns)
   }
 
   return {
-    setSeason,
+    setSeason,setSnow,
     setTheme(i) {
       uNight.value = i === 2 ? 1.0 : i === 1 ? 0.28 : 0.0
       lbMat.emissiveIntensity = i === 2 ? 0.78 : i === 1 ? 0.35 : 0.12

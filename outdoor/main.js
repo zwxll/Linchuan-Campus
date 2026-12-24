@@ -122,7 +122,7 @@ async function start(){
   }
   return land.ALL
  }
- let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=true,night=0
+ let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=false,night=0
  let eyeOffset=null,pendingYaw=0,pendingTilt=0
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
@@ -418,7 +418,8 @@ async function start(){
  function motionResolution(dt,t){
   frameMs+=(dt*1000-frameMs)*.09
   camera.updateMatrix()
-  if(!previousCamera.equals(camera.matrix)){
+  // Ignore subpixel settling of the chase camera when restoring full resolution.
+  if(camera.matrix.elements.some((v,i)=>Math.abs(v-previousCamera.elements[i])>1e-5)){
    previousCamera.copy(camera.matrix)
    lastMotion=t
    if(frameMs>27&&renderer.getPixelRatio()===fullRatio){
@@ -882,10 +883,15 @@ async function start(){
  const chart=document.createElement('canvas');chart.width=1120;chart.height=1100
  const ctx=chart.getContext('2d')
  ctx.scale(2,2);ctx.translate(280,170)
- const mapColors={spring:['#dbe6d8','#b3cf9e','#79b883'],autumn:['#f0e7d7','#e1c78e','#cb9e52'],winter:['#e1ebf1','#f6fbff','#c5d7e6']}
- let mapBase
+ const mapColors={summer:['#cbdcc6','#85b260','#51985c'],spring:['#dbe6d8','#b3cf9e','#79b883'],autumn:['#f0e7d7','#e1c78e','#cb9e52'],winter:['#e1ebf1','#f6fbff','#c5d7e6']}
+ let mapBase,mapSeason
  function paintMap(season){
-  const [base,lawn,field]=mapColors[season]||mapColors.spring
+  const dry=season==='winter'&&snowSlider.valueAsNumber===0
+  const key=dry?'winter-dry':season
+  if(key===mapSeason)return
+  mapSeason=key
+  const [base,lawn,field]=dry?
+   ['#e3e0d4','#bcb891','#a7ad78']:mapColors[season]||mapColors.spring
   mapBase=base
   ctx.fillStyle=base;ctx.fillRect(-280,-170,560,550)
   function line(points,color,w=0){
@@ -898,6 +904,7 @@ async function start(){
   for(const [k,p] of plan.blocks)line(p,k==='TRACK'?'#d28460':k.startsWith('PLAZA')?'#f4edda':/B_|TENNIS/.test(k)?'#84bcb7':'#bb866d')
   ctx.fillStyle=field;ctx.beginPath();ctx.roundRect(-143,55,87,160,35);ctx.fill()
   line(plan.river,'#4896b3')
+  chartDraw(false)
  }
  const map=$('map'),radar=$('radar'),dots=[]
  function chartDraw(full){
@@ -940,7 +947,7 @@ async function start(){
   const x=room[8],z=1.65-room[9]
   visit(room[0],true,[x,z],false)
   focus.set(x,room[7],z);yaw=0;tilt=-.05;heading=0
-  toast('已到达三教302 · 高三9班')
+  toast('已到达三教302 · 九班')
  }
  function enterHall(){
   stop();$('atlas').close()
@@ -969,7 +976,7 @@ async function start(){
   yaw=heading=0;tilt=.06
  }
  const mapPlaces=[
-  {name:'高三9班 · 三教302',keywords:'高三 9 班 三教 302',enter:go302},
+  {name:'九班 · 三教302',keywords:'高三9班 三教 302',enter:go302},
   {name:'毕业留言板 · 南门',goTo:toBoard},
   ...all.map(([id,name])=>id==='HALL'?{id,name:name+' · 若士楼',enter:enterHall}:
     {id,name,enter:['GYM','CANTEEN'].includes(id)?()=>enterVenue(id):null})
@@ -1100,6 +1107,7 @@ async function start(){
   snowSlider.setAttribute('aria-valuetext',snowSlider.value+'%')
   for(const b of snowPresets)b.setAttribute('aria-pressed',String(b.dataset.snow===snowSlider.value))
   setSnow(winter?snowSlider.valueAsNumber/100:0)
+  paintMap(season)
  }
  snowSlider.oninput=applySnow
  snowSlider.onchange=()=>{try{localStorage.setItem('campus.snowIntensity',snowSlider.value)}catch{}}
@@ -1108,8 +1116,6 @@ async function start(){
   if(lastSeason!==season){
    setSeason(season)
    applySnow()
-   paintMap(season)
-   chartDraw(false)
    lastSeason=season
   }
   const choice=uniform==='auto'?defaults[season]:uniform
@@ -1150,7 +1156,6 @@ async function start(){
  })
  applySeason()
  campusClock(i=>{if(night!==i){night=i;light(i)}},toast)
- $('light').onclick=()=>{night=(night+1)%3;light(night);toast(['晴昼','落日','夜色'][night])}
  $('tags').onclick=()=>{labels=!labels;$('tags').classList.toggle('active',labels);toast(labels?'显示地标':'隐藏地标')}
  $('photo').onclick=()=>{
   if(renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)

@@ -11,8 +11,8 @@
 </div><div class="panel" id="tools"><button id="light" data-icon="sun" title="切换光照"></button><button id="tags" data-icon="pin" title="地标标注"></button><button id="photo" data-icon="photo" title="保存照片 K"></button><button id="home" data-icon="home" title="全校总览"></button><button id="help" data-icon="help" title="操作说明"></button><button id="rotate" data-icon="rotate" title="切换横屏" aria-label="切换横屏"></button><button id="full" data-icon="full" title="全屏" aria-label="全屏"></button></div>
 </nav>
 <section id="schedule" class="panel" aria-label="校园作息">
-<button id="campusTime" data-icon="clock" aria-pressed="false" title="开启校园时间"><span>时间</span></button>
-<button id="bells" data-icon="bell" aria-pressed="false" title="开启自动铃声">铃声</button>
+<button id="campusTime" data-icon="clock" aria-pressed="true" title="关闭校园时间"><span>07:10</span></button>
+<button id="bells" data-icon="bell" aria-pressed="true" title="关闭自动铃声">铃声</button>
 <button id="seasons" data-icon="leaf" aria-controls="seasonMenu" aria-expanded="false" title="四季与校服">四季</button>
 <div id="seasonMenu" class="panel" hidden>
 <div class="scheduleTitle">校园季节<small id="seasonName"></small></div>
@@ -35,16 +35,16 @@
 <button id="scheduleToggle" data-icon="expand" aria-label="调整时间、倍速与铃声试听" aria-expanded="false" aria-controls="scheduleMenu"></button>
 <div id="scheduleMenu" class="panel" hidden>
 <div class="scheduleCol">
-<div class="scheduleTitle"><label for="timeSlider">校园时间</label><small id="dayPeriod">07:50 · 晴昼</small></div>
-<input id="timeSlider" type="range" min="470" max="1320" step="10" value="470" aria-valuetext="07:50">
-<div id="timeActions"><button id="earlier" disabled>−10 分</button><button id="runTime">开始</button><button id="later">+10 分</button></div>
+<div class="scheduleTitle"><label for="timeSlider">校园时间</label><small id="dayPeriod">07:10 · 晴昼</small></div>
+<input id="timeSlider" type="range" min="430" max="1320" step="1" value="430" aria-valuetext="07:10">
+<div id="timeActions"><button id="earlier" disabled>−1 分</button><button id="runTime">暂停</button><button id="later">+1 分</button></div>
 <div class="scheduleTitle">时间倍速</div>
 <div id="rates" role="group" aria-label="时间倍速">
-<button data-rate="10" aria-pressed="true">10 倍</button><button data-rate="20" aria-pressed="false">20 倍</button><button data-rate="40" aria-pressed="false">40 倍</button>
+<button data-rate="10" aria-pressed="false">10 倍</button><button data-rate="20" aria-pressed="false">20 倍</button><button data-rate="40" aria-pressed="true">40 倍</button>
 </div>
 </div>
 <div class="scheduleCol">
-<div class="scheduleTitle">铃声试听<small id="bellStatus" role="status">自动铃声已关</small></div>
+<div class="scheduleTitle">铃声试听<small id="bellStatus" role="status">下次 08:00 上课</small></div>
 <div id="samples"><button data-sound="start" aria-pressed="false">上课铃声</button><button data-sound="end" aria-pressed="false">下课铃声</button></div>
 <div class="scheduleTitle volumeTitle"><label for="bellVolume">铃声音量</label><output id="volumeValue" for="bellVolume">100%</output></div>
 <input id="bellVolume" type="range" min="0" max="100" value="100">
@@ -72,7 +72,7 @@
 </div>
 <button id="boardPrompt" hidden><kbd>E</kbd> 毕业留言板</button>
 <div id="targets" hidden></div>
-<section id="roomBar" class="panel" aria-label="高三9班室内互动" hidden></section>
+<section id="roomBar" class="panel" aria-label="九班室内互动" hidden></section>
 <button id="mini" title="展开校园地图 M" aria-label="展开校园地图"><canvas width="360" height="360" id="radar"></canvas><span id="north">N</span></button>
 <div id="stick"><div></div></div><div id="tip"></div>
 <dialog id="atlas" aria-labelledby="atlasTitle">
@@ -94,11 +94,11 @@
 <p><b>俯瞰</b>　WASD 平移，按住 Q 下降、E 上升，Shift 加速，滚轮缩放，锁定后按住右键平移。双击地面落地，也可以点选地标。</p>
 <p><b>步行</b>　选好角色后点击“开始漫游”。按 V 切换第一人称和第三人称，左键点击场景后移动鼠标转向，Alt 释放鼠标。滚轮调整远近。WASD 移动，Shift + W 奔跑/加速。手机端可点击右上角横屏按钮切换横屏，横屏下也可点击全屏按钮沉浸浏览，左手用摇杆移动，右手滑动画面转向。</p>
 <p><b>角色</b>　再次点“步行”可换角色，也可按数字键切换。1 男生、2 女生、3 奶娃。按 C 看正面，移动恢复跟随。男生/女生按空格跳跃，按 X 骑车或下车。骑车时 W 前进、S 后退，A/D 转动车把。奶娃按 L 或右键捧腹大笑，空格起飞或降落，飞行时按住 Q 下降、E 上升，松开悬停。</p>
-<p><b>室内漫游</b>　在校园地图选择「可进入」，可直达高三 9 班（三教 302）、阶梯教室（若士楼）、风雨操场或食堂一层。进入高三 9 班后可用右下角面板操作室内设备，靠近物品时也可按 E 互动。</p>
+<p><b>室内漫游</b>　在校园地图选择「可进入」，可直达九班（三教 302）、阶梯教室（若士楼）、风雨操场或食堂一层。进入九班后可用右下角面板操作室内设备，靠近物品时也可按 E 互动。</p>
 <p><b>毕业留言板</b>　步行到南门校训花坛前的展板旁，按 E 或点击提示，可写下留言或浏览留言墙。</p>
 <p><b>巡游</b>　自动切换校园景点，点击场景或再次点击退出。</p>
-<p><b>四季与校服</b>　点击左上角「四季」选择季节。春夏穿老夏季校服，秋季穿黄黑外套，冬季穿绿色校服。冬季可拖动滑块调节降雪量，或选择无雪、小雪、中雪、大雪。单独选校服后会固定穿着，点击「跟随季节」恢复联动。</p>
-<p><b>校园作息</b>　首次开启停在 07:50，拖动滑块或按 ±10 分调时。点「开始」后每 10 个校园分钟更新一次，16:00 转落日，19:00 入夜，22:00 停止。开启铃声后从 08:00 起上课 40 分钟、课间 10 分钟。手动调时不补响，关闭时间会停铃并保留当前进度。</p>
+<p><b>四季与校服</b>　点击左上角「四季」选择季节。春季抽芽开花，夏季树冠浓密，秋季部分树叶转黄、转红，冬季落叶树露出枝干。降雪量会影响枝头、草地和屋顶的积雪。春夏穿老夏季校服，秋季穿黄黑外套，冬季穿绿色校服。冬季可拖动滑块调节降雪量，或选择无雪、小雪、中雪、大雪。单独选校服后会固定穿着，点击「跟随季节」恢复联动。</p>
+<p><b>校园作息</b>　从 07:10 自动按 40 倍速走时，每 1.5 秒前进 1 分钟。可拖动滑块或按 ±1 分调时。点击右上角太阳按钮，可依次切换至落日（16:00）、夜色（19:00）和晴昼（07:10）。时间走到 22:00 时停止。自动铃声默认开启，首次点击或按键后可播放。从 08:00 起上课 40 分钟、课间 10 分钟。手动调时不补响，关闭时间会停铃并保留当前进度。</p>
 <p>F 切换视角　M 找楼　R 回到当前地标<br>K 拍照　T 隐藏或显示操作提示　H 隐藏界面　B 线框　P 暂停动态　右上角可全屏</p>
 <small>临川一中 · 上顿渡校区　室外示意模型<br>基于 V6 与校园照片，楼高及景观为估算。<br>地图参考 © OpenStreetMap contributors、Esri / Vantor<br>交互参考 mukiiiina / swjtu-3d　·　Three.js</small></dialog></div>
 <dialog id="alumni" aria-labelledby="alumniTitle">
