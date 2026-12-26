@@ -23,7 +23,9 @@ function getPackedModel(){
  throw new Error('Missing Linchuan_outdoor.glb and docs/campus.bin')
 }
 const packedModel=getPackedModel()
-const rawModelUrl=(process.argv.find(a=>a.startsWith('--model-url='))?.slice(12)||process.env.MODEL_URL||'').trim()
+const defaultPagesModelUrl='https://linchuan-campus-3d-hk.oss-cn-hongkong.aliyuncs.com'
+const modelUrlArg=process.argv.find(a=>a.startsWith('--model-url='))
+const rawModelUrl=(modelUrlArg!==undefined?modelUrlArg.slice(12):process.env.MODEL_URL!==undefined?process.env.MODEL_URL:pages?defaultPagesModelUrl:'').trim()
 function normalizeModelUrl(raw){
  if(!raw)return ''
  const u=new URL(raw)
