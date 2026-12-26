@@ -648,9 +648,11 @@ export function buildClassrooms(scene,rooms){
  }
  const put=(im,i,x,y,z,ry=0,sx=1,sy=1,sz=1)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)}
 
+ const slope=1.5/86.5
+ const doorGap=(rc,x)=>Math.min(Math.abs(x-rc.doorBackX),Math.abs(x-rc.doorFrontX))
+ const inStorey=(rc,y)=>y>=rc.baseY-.35&&y<rc.baseY+3.15
  for(const [bk,list] of byBld){
   const bBox=new T.Box3()
-  const slope=1.5/86.5
   const winGroup=new T.Group(),mid=new T.Group()
   const boards=[],banners=[],bbLamps=[],speakers=[],switches=[],ctrlBoxes=[],cards=[],facades=[],rods=[],nCurtains=[],sCurtains=[],leds=[],sWins=[],nWins=[],transoms=[]
   const byFloor=new Map()
@@ -971,7 +973,7 @@ export function buildClassrooms(scene,rooms){
     }
    }
    // The corridor deck overlaps the wall. Only the two door reveals are passable.
-   roomColliders.push({x0,x1,baseY,wallZ,doorBackX,doorFrontX,floorBounds:fl.bounds,
+   roomColliders.push({x0,x1,zN,baseY,wallZ,doorBackX,doorFrontX,floorBounds:fl.bounds,
     bounds:new T.Box3(new T.Vector3(x0,baseY-.2,zN),new T.Vector3(x1,baseY+3.5,zS)),
     boxes:rcBoxes,
    })
@@ -1048,13 +1050,54 @@ export function buildClassrooms(scene,rooms){
    theme=i
    ledMat.color.set(i===2?0xfff1c9:0xfff9ea)
   },
+  // Guide an approach through the opening, including the narrower rear aisle.
+  doorSlide(x,y,z,dz){
+   for(const rc of roomColliders){
+    if(x<rc.x0||x>rc.x1||!inStorey(rc,y))continue
+    const distance=z-rc.wallZ(x)
+    if(distance*dz>=0||Math.abs(distance+dz)>.98)continue
+    const gap=doorGap(rc,x)
+    if(gap<=.1||gap>.59)continue
+    const door=x<(rc.x0+rc.x1)/2?rc.doorBackX:rc.doorFrontX
+    return Math.sign(door-x)*Math.min(Math.abs(dz),gap-.08)
+   }
+   return 0
+  },
+  // Window panes and the balcony finish are instanced separately from the
+  // shell. Test the slanted facade itself so the camera cannot slip between bars.
+  cameraLimit(origin,dir,length){
+   const rate=dir.z+slope*dir.x
+   for(const rc of roomColliders){
+    if(origin.x+length<rc.x0||origin.x-length>rc.x1||
+       origin.y+length<rc.baseY||origin.y-length>rc.baseY+3.4)continue
+    const depth=origin.z-rc.wallZ(origin.x)
+    if(Math.abs(depth)>length+4&&Math.abs(origin.z-rc.zN)>length)continue
+    for(let i=0;i<3;i++){
+     const north=i===0,facade=i===1,parapet=i===2
+     const speed=north?dir.z:rate
+     if(Math.abs(speed)<1e-6)continue
+     const t=(north?rc.zN-origin.z:facade?-depth:2.745-depth)/speed
+     if(t<0||t>length+.3)continue
+     const x=origin.x+t*dir.x,h=origin.y+t*dir.y-rc.baseY
+     if(x<rc.x0||x>rc.x1||h<0||h>3.4)continue
+     if(facade&&doorGap(rc,x)<.5&&h<2.25&&!rm302Ctx?.doorBlocked(x,rc.baseY,rc.wallZ(x)))continue
+     if(parapet&&(rc.baseY<1||speed<0))continue
+     length=Math.min(length,Math.max(0,t-.3))
+    }
+   }
+   return length
+  },
   hitsFurniture(x,y,z){
    if(rm302Ctx?.doorBlocked(x,y,z))return true
    probe.min.set(x-.24,y+.25,z-.24)
    probe.max.set(x+.24,y+1.05,z+.24)
    for(const rc of roomColliders){
-    if(x>=rc.x0&&x<=rc.x1&&y>=rc.baseY-.25&&y<rc.baseY+3.15&&
-       Math.abs(z-rc.wallZ(x))<.54&&Math.min(Math.abs(x-rc.doorBackX),Math.abs(x-rc.doorFrontX))>.31)return true
+    if(x>=rc.x0&&x<=rc.x1&&inStorey(rc,y)){
+     const depth=z-rc.wallZ(x)
+     if(Math.abs(depth)<.54&&doorGap(rc,x)>.31)return true
+     if(Math.abs(z-rc.zN)<.35)return true
+     if(z>=rc.zN&&depth<=0&&Math.min(x-rc.x0,rc.x1-x)<.4)return true
+    }
     if(!rc.bounds.intersectsBox(probe))continue
     if(rc.boxes.some(b=>b.intersectsBox(probe)))return true
    }

@@ -174,7 +174,8 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    await page.waitForTimeout(400)
    return page.evaluate(()=>window.center[1]-170)
   }
-  const wall=await approach(48)
+  // The updated courtyard mask blocks x=48 before the balcony.
+  const wall=await approach(43)
   await shot('wall-stop')
   const opening=await approach(54)
   console.log({wall,opening})

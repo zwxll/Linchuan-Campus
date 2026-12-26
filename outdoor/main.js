@@ -478,6 +478,15 @@ async function start(){
     }
     continue
    }
+   if(z&&!ride&&Math.abs(dx)<Math.abs(dz)){
+    const slide=classrooms.doorSlide?.(focus.x,focus.y,focus.z,z)
+    if(slide){
+     const u=focus.x+slide,sideY=surfaceAt(u,focus.z,focus.y)
+     if(sideY!==null&&!hitsWall(u,sideY,focus.z)){
+      focus.set(u,sideY,focus.z);moved=true
+     }
+    }
+   }
    let h=surfaceAt(focus.x+x,focus.z+z,focus.y)
    if(h===null||hitsWall(focus.x+x,h,focus.z+z))continue
    focus.x+=x;focus.z+=z;focus.y=h;moved=true
@@ -520,6 +529,7 @@ async function start(){
  const boom=new T.Raycaster(),hits=[]
  function clearDistance(origin,offset,length){
   ensureWalkData()
+  if(classrooms.cameraLimit)length=classrooms.cameraLimit(origin,offset,length)
   boom.set(origin,offset);boom.far=length+.3
   for(const mesh of buildings){
    // Thin balusters otherwise retract the camera at every post.
