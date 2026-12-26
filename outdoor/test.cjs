@@ -106,7 +106,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.click('#enterablePlaces')
   assert.deepStrictEqual((await page.locator('#results button > span').allTextContents()).sort(),
    ['九班 · 三教302','阶梯教室 · 若士楼','风雨操场','食堂'].sort())
-  for(const [name,x,z,dir] of [['风雨操场',-89,11,1],['食堂',1,9,-1]]){
+  for(const [name,x,z,dir] of [['风雨操场',-89,1,1],['食堂',1,9,-1]]){
    await page.locator('#results button').filter({hasText:name}).click()
    await page.waitForFunction(([x,z])=>Math.abs(window.center[0]-280-x)<.1&&Math.abs(window.center[1]-170-z)<.1,[x,z])
    await page.keyboard.down('w')

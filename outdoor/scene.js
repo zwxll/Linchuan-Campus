@@ -1,9 +1,12 @@
+import {buildSouthGate} from './south-gate.js'
+import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {decodeLCP3,isLCP3} from './model-codec.js'
 import {campusStudents} from './avatar.js'
 import {buildClassrooms} from './classrooms.js'
+import {buildHallExterior} from './hall-exterior.js'
 import {buildHall} from './hall.js'
 import {buildSurroundings} from './surroundings.js'
 import {applyFinishDepth} from './finish-depth.js'
@@ -84,6 +87,7 @@ function lakeMirror(geometry,time){
      float fresnel=1.-clamp(cameraPosition.y/max(vUv.w,.01),0.,1.);
      vec3 deep=color*(.88+.06*sin(p.x*.42+p.y*.28)+.04*wave);
      vec3 lake=mix(deep,base.rgb*vec3(.90,.95,.88),.42+.36*fresnel*fresnel);
+     if(p.y>30.)lake=mix(vec3(.032,.057,.053),lake,.44);
      lake+=.022*pow(max(0.,ripple*.62),8.);
    `).replace('blendOverlay( base.rgb, color )','lake')
  }
@@ -118,7 +122,7 @@ function railSections(g){
 
 // Keep the original meshes for picking and close views. Build a single vertex-coloured
 // shell per distant building from its existing faces, without changing the GLB.
-const roofFinish=/^(礼堂天蓝顶|屋顶石板|银灰金属顶|金属屋顶|食堂混凝土顶|深炭平顶|公寓湛蓝顶|泰柏棕红顶|西教蓝灰顶|国际部天蓝顶|看台顶棚灰)$/
+const roofFinish=/^(礼堂天蓝顶|屋顶石板|银灰金属顶|风雨操场白金属顶|金属屋顶|食堂混凝土顶|深炭平顶|公寓湛蓝顶|泰柏棕红顶|国际部瓦面|西教蓝灰顶|国际部天蓝顶|五六教银灰坡顶|看台顶棚灰)$/
 // Distant shells merge roofs and walls into one mesh. Preserve the roof mask
 // when batching so the snow does not disappear as the camera pulls back.
 function snowOnRoofs(material,frostLevel,merged){
@@ -147,7 +151,7 @@ function buildingLevels(scene,buildings,frostLevel){
  for(const parts of blocks.values()){
   const positions=[],normals=[],colors=[],indices=[],roofMask=[]
   for(const {geometry:g,material:m} of parts){
-   if(/楼梯不锈钢|不锈钢栏杆|楼梯踢面|楼梯防滑条|楼梯侧帮|梯间墙裙|楼梯间陶砖隔墙|教室内墙|教室门木|教室地砖|讲台台阶|深灰金属/.test(m.name))continue
+   if(/楼梯不锈钢|不锈钢栏杆|楼梯踢面|楼梯防滑条|楼梯侧帮|梯间墙裙|楼梯间陶砖隔墙|教室内墙|教室门木|教室地砖|讲台台阶|西楼白灰|西楼墙砖|西楼小砖|隔间板|隔间开门板|米白布帘|布帘褶影|空位绿标|保洁蓝桶|拖把木杆|西窗铝框|卫生制度蓝|洗手图淡青|门厅白展板|宣传展板蓝|校庆横幅红|门厅黑板绿|温馨提示粉|西梯粉贴|东梯红石/.test(m.name))continue
    const {position:p,normal:n}=g.attributes,index=g.index.array
    const nArr=n.array,nScale=n.normalized?1/127:1
    const ids=new Int32Array(p.count).fill(-1)
@@ -243,31 +247,70 @@ export async function makeScene(canvas,onStage){
   const m=new T.MeshStandardMaterial({name:n,roughness:info.rough,metalness:info.metal})
   applyFinishDepth(m)
   m.color.setRGB(info.color[0],info.color[1],info.color[2])
+  if(porch&&n.includes('白模'))m.color.set(0x919396)
+  if(n==='西窗磨砂'){m.emissive=new T.Color(0xc8e6ec);m.emissiveIntensity=.65}
+  
+  if(n==='礼堂米黄石')m.color.set(0xb4b3ad)
   if(n==='菱形球网'){
    m.transparent=true;m.opacity=info.opacity
    if(netTex)m.map=netTex
   }
   m.side=n==='菱形球网'?T.DoubleSide:T.FrontSide;m.roughness=n==='黑花岗岩'?.38:n==='汉白玉'?.68:.93
+  const bn=n.replace(/\.\d+$/,'')
+  if(bn==='西楼白灰'){m.roughness=.86;m.emissive=new T.Color(0xcbd0d4);m.emissiveIntensity=.48}
+  if(bn==='西楼墙砖'){m.roughness=.10;m.metalness=.18;m.emissive=new T.Color(0x6e6a60);m.emissiveIntensity=.28}
+  if(bn==='西楼小砖'){m.roughness=.24;m.emissive=new T.Color(0x767a7e);m.emissiveIntensity=.46}
+  if(bn==='西楼灰砖'){m.roughness=.22;m.metalness=.08;m.emissive=new T.Color(0x52565a);m.emissiveIntensity=.42}
+  if(bn==='隔间板'||bn==='隔间开门板'){m.roughness=.42;m.emissive=new T.Color(0x464240);m.emissiveIntensity=.40}
+  if(bn==='西窗铝框'){m.roughness=.22;m.metalness=.42;m.emissive=new T.Color(0x525a60);m.emissiveIntensity=.28}
+  if(bn==='米白布帘'){m.roughness=.92;m.emissive=new T.Color(0xa69d85);m.emissiveIntensity=.42}
+  if(bn==='布帘褶影'){m.roughness=.94;m.emissive=new T.Color(0x8a8068);m.emissiveIntensity=.34}
+  if(bn==='卫生制度蓝'||bn==='洗手图淡青'){m.roughness=.65;m.emissive=new T.Color(0x6b8896);m.emissiveIntensity=.38}
+  if(bn==='门厅白展板'){m.roughness=.78;m.emissive=new T.Color(0xa6a49e);m.emissiveIntensity=.38}
+  if(bn==='宣传展板蓝'){m.roughness=.60;m.emissive=new T.Color(0x285582);m.emissiveIntensity=.34}
+  if(bn==='校庆横幅红'){m.roughness=.70;m.emissive=new T.Color(0x7a1a16);m.emissiveIntensity=.32}
+  if(bn==='门厅黑板绿'){m.roughness=.72;m.emissive=new T.Color(0x163329);m.emissiveIntensity=.28}
+  if(bn==='温馨提示粉'||bn==='西梯粉贴'){m.roughness=.75;m.emissive=new T.Color(0xa88288);m.emissiveIntensity=.34}
+  if(bn==='东梯红石'){m.roughness=.32;m.emissive=new T.Color(0x4a241f);m.emissiveIntensity=.28}
   if(n==='菱形球网'){m.depthWrite=false;m.forceSinglePass=true}
-  if(n==='楼梯不锈钢'||n==='不锈钢栏杆'){m.roughness=.24;m.metalness=.35}
-  if(n==='采光透玻'||n==='场馆透玻'){m.transparent=true;m.opacity=.36;m.roughness=.12;m.metalness=.15;m.side=T.DoubleSide;m.depthWrite=false}
-  if(n==='礼堂幕墙透玻'){m.transparent=true;m.opacity=.30;m.roughness=.12;m.metalness=.26;m.side=T.DoubleSide;m.depthWrite=false}
-  if(n==='礼堂采光透玻'){m.transparent=true;m.opacity=.22;m.roughness=.10;m.metalness=.18;m.side=T.DoubleSide;m.depthWrite=false}
+  if(n==='楼梯不锈钢'||n==='不锈钢栏杆'){m.roughness=.22;m.metalness=.38}
+  if(n==='青少翠绿幕墙'){m.color.set(0x2f8e68);m.roughness=.08;m.metalness=.42}
+  if(n==='南场篮板'||n==='采光透玻'||n==='场馆透玻'){m.transparent=true;m.opacity=.36;m.roughness=.12;m.metalness=.15;m.side=T.DoubleSide;m.depthWrite=false}
+  if(n==='宣传栏顶棚玻'){m.transparent=true;m.opacity=.56;m.roughness=.18;m.metalness=.22;m.side=T.DoubleSide;m.depthWrite=false}
+  if(n==='国际部金牌'){m.roughness=.22;m.metalness=.68}
+  if(n==='宣传栏米白'){m.roughness=.78;m.emissive=new T.Color(0x8a8576);m.emissiveIntensity=.20}
+  if(n==='宣传栏红头'||n==='引路人红'||n==='楼牌边红'){m.roughness=.55;m.emissive=new T.Color(0x521210);m.emissiveIntensity=.14}
+  if(n==='宣传栏铜花'||n==='引路人金'){m.roughness=.32;m.metalness=.48}
+  if(n==='规范字蓝牌'){m.roughness=.62;m.emissive=new T.Color(0x1e4a62);m.emissiveIntensity=.18}
+  if(n==='树干涂白'){m.roughness=.92;m.emissive=new T.Color(0x888884);m.emissiveIntensity=.14}
+  if(n==='庭院红檵木'||n==='溪岸红檵木'||n==='行政东红檵木'){m.roughness=.95;m.emissive=new T.Color(0x3a202b);m.emissiveIntensity=.20}
+  if(n==='灯柱暖黄板'){m.roughness=.78;m.emissive=new T.Color(0x6e582c);m.emissiveIntensity=.14}
+  if(n==='文化柱灯箱'){m.roughness=.52;m.emissive=new T.Color(0xa68542);m.emissiveIntensity=.24}
+  if(n==='风雨操场透青玻'){m.transparent=true;m.opacity=.40;m.roughness=.10;m.metalness=.25;m.side=T.DoubleSide;m.depthWrite=false}
+  if(n==='球馆内白墙'){m.emissive=new T.Color(0x464542);m.emissiveIntensity=.38;m.roughness=.88}
+  if(n==='球馆深灰顶棚'){m.color.set(0x3a434d);m.emissive=new T.Color(0x2d3640);m.emissiveIntensity=.75;m.roughness=.78;m.side=T.DoubleSide}
+  if(/球馆深绿地胶|羽球场蓝|篮球地胶|篮球三秒区褐/.test(n)){m.emissive=m.color.clone();m.emissiveIntensity=.16;m.roughness=.36;m.metalness=.08}
+  if(n==='礼堂幕墙透玻'){m.transparent=true;m.color.set(0x509e91);m.opacity=.52;m.roughness=.12;m.metalness=.26;m.side=T.DoubleSide;m.depthWrite=false}
+  if(n==='礼堂采光透玻'||n==='本初楼雨棚透玻'){m.transparent=true;m.opacity=.22;m.roughness=.10;m.metalness=.18;m.side=T.DoubleSide;m.depthWrite=false}
   if(n==='教室玻璃'){m.transparent=true;m.opacity=.28;m.roughness=.08;m.metalness=.28;m.side=T.DoubleSide;m.depthWrite=false}
   if(n==='教室内墙'||n==='教室地砖'||n==='若士楼白框'){m.emissive=new T.Color(0x282520);m.emissiveIntensity=.24;m.roughness=.92;m.side=T.DoubleSide}
   if(n==='若士楼地砖'){m.emissive=new T.Color(0x2a261e);m.emissiveIntensity=.22;m.roughness=.38;m.metalness=.06;m.side=T.DoubleSide}
-  if(/窗灯|灯罩|礼堂檐灯/.test(n))lamps.add(m)
+  if(/窗灯|灯罩|礼堂檐灯|文化柱灯箱/.test(n))lamps.add(m)
   const isWater=n.includes('水面')
   let cacheKey=''
   if(roofFinish.test(n)){
    snowOnRoofs(m,frostLevel,false)
-  }else if(porch||isWater||/灰白幕墙|红叶绿篱|陶砖|砖红|铺装|场地|草坪|玻璃|浅窗|窗灯|礼堂绿玻|走廊内墙|教室地砖|若士楼地砖|礼堂米黄石/.test(n)){
-   cacheKey=isWater?'water':porch?'hall-stone':n.includes('幕墙')?'curtain':n.includes('绿篱')?'hedge':n==='礼堂绿玻'?'hall-glass':n==='走廊内墙'?'corridor':/玻璃|窗灯|浅窗|翠绿玻璃/.test(n)?'glass':n==='教室地砖'?'tile60':n==='若士楼地砖'?'tile80':n==='礼堂米黄石'?'hall-seam':n.includes('铺装')?'pave':/场地|草坪/.test(n)?'turf':'brick'
+  }else if(/^南场(水泥|花砖|绿胶|红胶)$/.test(n)||porch||isWater||/^西楼(墙砖|小砖|灰砖)$/.test(bn)||/^行政(前庭砖|青砖)$/.test(n)||n==='西南林土'||n.startsWith('青少')||/灰白幕墙|本初楼灰花岗岩|本初楼平台石|风雨操场灰白板|风雨操场红砖道|东侧红砖步道|东侧混凝土大道|食堂西道|水沟块石|球馆深灰顶棚|青少翠绿幕墙|青少水泥坪|西北绿坪|北门水泥广场|北门旧水泥|庭院风化水泥|庭院深灰步道|庭院北绿带|庭院红檵木|庭院冬青|溪岸砖坪|溪岸红檵木|溪岸冬青|行政东道|行政东草坪|行政东红檵木|行政东冬青|球场红底|球场绿内|网球蓝底|网球青内|红叶绿篱|陶砖|砖红|垃圾站红砖|铺装|场地|草坪|玻璃|浅窗|窗灯|礼堂绿玻|走廊内墙|教室地砖|若士楼地砖|礼堂米黄石|广场浅灰石|旗台广场石|本初楼前庭砖|广场红石嵌线|广场深灰嵌边|广场蓝石条|本初楼暖褐台阶|北广场沥青道/.test(n)){
+   cacheKey=n==='北门旧水泥'?'yard-concrete':n==='食堂西道'?'canteen-west-road':n==='北湖草坪'?'lake-turf':n==='西南林土'?'grove':n.startsWith('南场')?n:/^西楼(墙砖|小砖|灰砖)$/.test(bn)?bn:n.startsWith('行政东')?(n==='行政东道'?'yard-concrete':n==='行政东草坪'?'yard-turf':'yard-hedge'):n.startsWith('行政')?'admin-tile':isWater?'water':porch?'hall-stone':n==='本初楼灰花岗岩'?'info-granite':n==='本初楼平台石'?'info-terrace':n==='风雨操场灰白板'?'gym-panel':n==='风雨操场红砖道'?'gym-brick':n==='东侧红砖步道'?'east-pattern-brick':n==='东侧混凝土大道'?'east-avenue-road':n==='水沟块石'?'canal-stone':n==='球馆深灰顶棚'?'gym-ceil':n==='青少翠绿幕墙'?'youth-emerald':n==='青少水泥坪'?'youth-apron':/青少林荫道|青少砂土|青少深顶|青少红砖/.test(n)?'youth-'+n:n.startsWith('青少')?'youth-solid':n==='西北绿坪'?'nw-turf':n==='北门水泥广场'?'nw-concrete':n==='庭院风化水泥'?'yard-concrete':n==='庭院深灰步道'?'yard-walk':(n==='庭院草坪'||n==='庭院北绿带')?'yard-turf':(n==='庭院红檵木'||n==='庭院冬青'||n==='溪岸红檵木'||n==='溪岸冬青')?'yard-hedge':n==='溪岸砖坪'?'bank-pave':/球场红底|球场绿内|网球蓝底|网球青内/.test(n)?'court-wear':n.includes('幕墙')?'curtain':n.includes('绿篱')?'hedge':n==='礼堂绿玻'?'hall-glass':n==='走廊内墙'?'corridor':/玻璃|窗灯|浅窗|翠绿玻璃/.test(n)?'glass':n==='教室地砖'?'tile60':n==='若士楼地砖'?'tile80':n==='礼堂米黄石'?'hall-seam':n==='广场浅灰石'?'plaza-tile':n==='旗台广场石'?'court-tile':n==='本初楼前庭砖'?'fore-tile':n==='本初楼暖褐台阶'?'step-tile':n==='广场蓝石条'?'blue-band':n==='北广场沥青道'?'north-road':/广场红石嵌线|广场深灰嵌边/.test(n)?'inlay-tile':n.includes('铺装')?'pave':/场地|草坪/.test(n)?'turf':'brick'
    m.onBeforeCompile=shader=>{
     shader.uniforms.clockTime=time;shader.uniforms.evening=evening
     shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wp=position;')
+    // Offset only the shadow lookup on thin, layered courts and entrance surfaces.
+    if(/^(court-wear|youth-.+|nw-turf)$/.test(cacheKey))
+     shader.vertexShader=shader.vertexShader.replace('#include <shadowmap_vertex>','#include <shadowmap_vertex>\n#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0\n vDirectionalShadowCoord[0].z-='+ (cacheKey.startsWith('youth-')?'.00045':'.00024') +';\n#endif\n')
     const noise='float grain=fract(sin(dot(floor(wp*5.0),vec3(12.9898,78.233,57.39)))*43758.5);'
-    const style=isWater?'diffuseColor.rgb*=1.+.04*sin(wp.z*5.+sin(wp.x*2.)+clockTime);'
+    const vnoiseFn='float _h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float _vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(_h2(i),_h2(i+vec2(1.,0.)),f.x),mix(_h2(i+vec2(0.,1.)),_h2(i+vec2(1.,1.)),f.x),f.y);}'
+    const style=isWater?'if(wp.z< -30.)diffuseColor.rgb=vec3(.032,.057,.053);diffuseColor.rgb*=1.+.04*sin(wp.z*5.+sin(wp.x*2.)+clockTime);'
     :porch?`
       vec2 center=wp.xz-vec2(172.,255.);
       float radial=length(center/vec2(25.,20.));
@@ -276,8 +319,75 @@ export async function makeScene(canvas,onStage){
       float cornice=exp(-abs(wp.y-14.85)*3.);
       float arch=exp(-edge*.42)*(.36+.64*pow(abs(cos(atan(center.y,center.x)*8.)),4.));
       totalEmissiveRadiance+=evening*vec3(1.,.64,.26)*(1.85*fascia+.42*cornice+.41*arch)*smoothstep(0.,5.,center.y);
-      diffuseColor.rgb*=.92+.08*grain;
+      vec2 joints=abs(fract(vec2(wp.x+wp.z,wp.y)/.82)-.5)/max(fwidth(vec2(wp.x+wp.z,wp.y)/.82),vec2(.001));
+      diffuseColor.rgb*=vec3(.84,.9,.94)*(.86+.16*grain-.32*(1.-smoothstep(.0,.9,min(joints.x,joints.y))));
      `
+    :n==='本初楼灰花岗岩'?'vec2 uv=vec2((wp.x+wp.z)/1.12,wp.y/0.72);vec2 bid=floor(uv);vec2 seam=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001));float sline=1.-smoothstep(.08,.90,min(seam.x,seam.y));float dotS=1.-smoothstep(.05,.12,length(fract(uv)-.5));float streak=_vn(vec2((wp.x+wp.z)*.52,wp.y*.12));float pat=_vn(vec2(wp.x+wp.z,wp.y)*.30);float bv=_h2(bid);diffuseColor.rgb*=mix(.86,1.12,bv)*mix(.66,1.14,streak*.64+pat*.36)*(1.-.34*sline)*(1.-.22*dotS);'
+    :n==='本初楼平台石'?'vec2 tp=wp.xz/vec2(.85,.85);vec2 cell=abs(fract(tp)-.5);float tline=smoothstep(.465,.495,max(cell.x,cell.y));float fbm=_vn(wp.xz*.22)*.55+_vn(wp.xz*.68)*.30+_vn(wp.xz*1.9)*.15;diffuseColor.rgb*=mix(.72,1.14,smoothstep(.24,.78,fbm))*(1.-.12*tline);'
+    :n==='风雨操场灰白板'?'vec2 uv=vec2((wp.x+wp.z)/1.15,wp.y/0.78);vec2 bid=floor(uv);vec2 seam=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001));float sline=1.-smoothstep(.08,.86,min(seam.x,seam.y));float streak=_vn(vec2((wp.x+wp.z)*.45,wp.y*.14));diffuseColor.rgb*=mix(.94,1.04,_h2(bid))*mix(.88,1.06,streak)*(1.-.26*sline);'
+    :n==='风雨操场红砖道'?'vec2 tp=wp.xz/vec2(.22,.11);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.10,.86,min(cell.x,cell.y));float fbm=_vn(wp.xz*.18)*.60+_vn(wp.xz*.55)*.40;diffuseColor.rgb*=mix(.90,1.08,_h2(tid))*mix(.84,1.08,smoothstep(.24,.78,fbm))*(1.-.22*tline);'
+    :n==='东侧红砖步道'?'vec2 tp=wp.xz/0.30;vec2 tid=floor(tp);vec2 ft=fract(tp);vec2 cell=abs(ft-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.08,.75,min(cell.x,cell.y));float arc=abs(sin(length(ft)*22.0))*.5+abs(sin(length(1.0-ft)*22.0))*.5;float fbm=_vn(wp.xz*.22)*.55+_vn(wp.xz*.68)*.30+_vn(wp.xz*1.9)*.15;diffuseColor.rgb*=mix(.90,1.09,_h2(tid))*mix(.84,1.10,smoothstep(.22,.78,fbm))*(.93+.09*arc)*(1.-.24*tline);float guide=smoothstep(.08,.02,abs(wp.x-78.7))*smoothstep(94.,98.,wp.z)*smoothstep(254.,248.,wp.z);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.77,.74),guide*.18);'
+    :n==='东侧混凝土大道'||n==='食堂西道'?'vec2 tp=wp.xz/vec2(4.4,4.5);vec2 sm=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float jn=1.-smoothstep(.04,.46,min(sm.x,sm.y));float fbm=_vn(wp.xz*.16)*.52+_vn(wp.xz*.48)*.30+_vn(wp.xz*1.4)*.18;diffuseColor.rgb*=mix(.84,1.12,smoothstep(.20,.80,fbm))*(.95+.07*grain)*(1.-.26*jn);'
+    :n==='水沟块石'?'vec2 uv=vec2((wp.x+wp.z)/0.55,wp.y/0.22);vec2 bid=floor(uv);vec2 seam=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001));float sline=1.-smoothstep(.08,.85,min(seam.x,seam.y));diffuseColor.rgb*=mix(.86,1.10,_h2(bid))*(1.-.28*sline);'
+    :n==='球馆深灰顶棚'?'float rib=.90+.10*sin(wp.z*9.5);diffuseColor.rgb*=rib;'
+    :n==='青少翠绿幕墙'?'vec2 uv=vec2((wp.x+wp.z)/1.35,wp.y/1.25);vec2 sm=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001));float ln=1.-smoothstep(.04,.52,min(sm.x,sm.y));vec3 ray=reflect(normalize(wp-cameraPosition),normalize(cross(dFdx(wp),dFdy(wp))));diffuseColor.rgb+=vec3(.055,.105,.12)+vec3(.20,.39,.39)*smoothstep(-.15,.42,ray.y);float canopy=_vn(ray.xz*8.+wp.xy*.16)*.65+_vn(ray.xy*21.+wp.xy*.43)*.35;diffuseColor.rgb*=mix(.48,1.1,smoothstep(.24,.78,canopy+ray.y*.68))*(1.-.42*ln);'
+    :n==='青少水泥坪'?'float fbm=_vn(wp.xz*.28)*.60+_vn(wp.xz*.95)*.40;diffuseColor.rgb*=mix(.88,1.08,fbm)*(.96+.06*grain);'
+    :n==='青少红砖'?`
+     vec2 b=vec2((wp.x+wp.z)/.26,wp.y/.092);
+     vec2 scale=max(fwidth(b),vec2(.001));
+     b.x+=.5*mod(floor(b.y),2.);
+     vec2 joint=abs(fract(b)-.5)/scale;
+     float fade=1.-smoothstep(.26,.9,scale.y);
+     diffuseColor.rgb*=.91+.14*_vn(wp.xy*.42)+fade*(.085*(_h2(floor(b))-.5)+.19*(1.-smoothstep(.03,.56,min(joint.x,joint.y))));`
+    :n==='青少深顶'?'diffuseColor.rgb*=.72+.35*_vn(wp.xz*.78)+.24*_vn(wp.xz*4.)+.18*(grain-.5);'
+    :n==='西南林土'?`
+      vec2 soil=wp.xz;
+      float moss=smoothstep(.44,.75,.53*_vn(soil*.48)+.32*_vn(soil*2.7)+.15*_vn(soil*16.));
+      diffuseColor.rgb*=mix(vec3(1.07,.95,.90),vec3(.52,.86,.41),moss);
+      diffuseColor.rgb*=.58+.56*_vn(soil*3.)+.28*_h2(floor(soil*74.));
+      vec2 cell=floor(soil*7.);
+      float seed=_h2(cell);
+      vec2 uvLeaf=fract(soil*7.)-.5;
+      vec2 axis=vec2(cos(seed*81.),sin(seed*81.));
+      if(seed>.86 && length(vec2(dot(uvLeaf,axis),dot(uvLeaf,vec2(axis.y,-axis.x))*2.8))<.27)
+        diffuseColor.rgb*=vec3(1.85,1.4,.91);
+    `
+    :/青少林荫道|青少砂土/.test(n)?'float wear=_vn(wp.xz*.36)*.55+_vn(wp.xz*1.6)*.3+_vn(wp.xz*9.)*.15;diffuseColor.rgb*=.70+.58*wear+.12*(_h2(floor(wp.xz*28.))-.5);'
+    :cacheKey==='youth-solid'?''
+    :n==='西北绿坪'?'float fbm=_vn(wp.xz*.35)*.60+_vn(wp.xz*1.1)*.40;diffuseColor.rgb*=mix(.90,1.08,fbm)*(.95+.08*grain);'
+    :n==='北门水泥广场'?'vec2 tp=wp.xz/vec2(4.5,4.5);vec2 sm=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float jn=1.-smoothstep(.03,.42,min(sm.x,sm.y));float fbm=_vn(wp.xz*.28)*.50+_vn(wp.xz*.85)*.32+_vn(wp.xz*2.4)*.18;diffuseColor.rgb*=mix(.88,1.08,smoothstep(.22,.78,fbm))*(.95+.08*grain)*(1.-.26*jn);'
+     :n==='庭院风化水泥'||n==='行政东道'||n==='北门旧水泥'?'vec2 tp=wp.xz/3.4;vec2 sid=floor(tp);vec2 sm=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float jn=1.-smoothstep(.04,.48,min(sm.x,sm.y));float fbm=_vn(wp.xz*.16)*.52+_vn(wp.xz*.48)*.30+_vn(wp.xz*1.4)*.18;diffuseColor.rgb*=mix(.91,1.07,_h2(sid))*mix(.76,1.13,smoothstep(.22,.78,fbm))*(.95+.07*grain)*(1.-.28*jn);'
+    :n==='庭院深灰步道'?'vec2 tp=wp.xz/vec2(2.4,3.4);vec2 sm=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float jn=1.-smoothstep(.04,.50,min(sm.x,sm.y));float fbm=_vn(wp.xz*.20)*.50+_vn(wp.xz*.58)*.30+_vn(wp.xz*1.7)*.20;diffuseColor.rgb*=mix(.76,1.14,smoothstep(.20,.80,fbm))*(.94+.09*grain)*(1.-.34*jn);'
+    :n==='北湖草坪'?`
+      float edge=min(min(wp.x+115.,-39.-wp.x),-wp.z-26.);
+      float patchiness=_vn(wp.xz*.22)*.62+_vn(wp.xz*1.25)*.38;
+      diffuseColor.rgb=mix(vec3(.111,.247,.04),diffuseColor.rgb,smoothstep(0.,9.,edge));
+      diffuseColor.rgb*=.67+.52*patchiness+.14*grain;
+    `
+    :n==='庭院草坪'||n==='庭院北绿带'||n==='行政东草坪'?'float fbm=_vn(wp.xz*.14)*.48+_vn(wp.xz*.44)*.32+_vn(wp.xz*1.4)*.20;diffuseColor.rgb*=mix(vec3(.88,.86,.74),vec3(1.04,1.08,.96),smoothstep(.22,.78,fbm))*(.93+.12*grain);'
+    :n==='庭院红檵木'||n==='庭院冬青'||n==='溪岸红檵木'||n==='溪岸冬青'||n==='行政东红檵木'||n==='行政东冬青'?'float leafN=_vn(wp.xz*3.2)*.55+_vn(wp.xz*9.5)*.45;diffuseColor.rgb*=mix(.78,1.16,leafN)*(.90+.20*grain);'
+    :n==='溪岸砖坪'?'vec2 tp=wp.xz/vec2(.32,.22);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.08,.80,min(cell.x,cell.y));float fbm=_vn(wp.xz*.24)*.52+_vn(wp.xz*.72)*.30+_vn(wp.xz*2.1)*.18;float peb=_vn(wp.xz*6.5);diffuseColor.rgb*=mix(.88,1.10,_h2(tid))*mix(.76,1.14,smoothstep(.20,.80,fbm))*(.90+.16*peb)*(1.-.22*tline);'
+    :n==='南场水泥'?`
+      vec2 uv=wp.xz/vec2(4.2,4.8);
+      vec2 seam=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001));
+      float shade=_vn(wp.xz*.51)*.45+_vn(wp.xz*3.)*.25+_vn(wp.xz*16.)*.3;
+      diffuseColor.rgb*=.70+.47*shade+.105*_h2(floor(uv+.5))-.28*(1.-smoothstep(.15,1.,min(seam.x,seam.y)));
+    `:n==='南场花砖'?`
+      vec2 uv=wp.xz/.42;
+      vec2 p=abs(fract(uv)-.5);
+      float d=length(max(p-.12,0.));
+      float groove=min(abs(d-.15),abs(d-.24));
+      float edge=min(.5-max(p.x,p.y),groove);
+      float aa=max(fwidth(uv.x),fwidth(uv.y));
+      diffuseColor.rgb*=.83+.19*_h2(floor(uv))+.12*grain-.43*(1.-smoothstep(.006,.018+aa,edge))*(1.-smoothstep(.04,.23,aa));
+    `:n==='南场绿胶'||n==='南场红胶'?`
+      vec2 q=vec2(mod(wp.x+124.5,18.5)-9.25,abs(wp.z-242.25)-10.);
+      float wear=1.-smoothstep(.6,4.7,length(q*vec2(1.,1.12)));
+      float grit=_vn(wp.xz*1.9)*.48+_vn(wp.xz*8.)*.32+_vn(wp.xz*28.)*.20;
+      diffuseColor.rgb*=.74+.25*_vn(wp.xz*.42)+.25*grit;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.57,.40),.55*smoothstep(.84,1.33,wear*(.55+.3*_vn(wp.xz*.32))+grit));
+    `
+    :/球场红底|球场绿内|网球蓝底|网球青内/.test(n)?'float fbm=_vn(wp.xz*.16)*.58+_vn(wp.xz*.52)*.28+_vn(wp.xz*1.4)*.14;diffuseColor.rgb*=mix(.84,1.08,smoothstep(.24,.76,fbm))*(.96+.06*grain);'
     :n.includes('幕墙')?'vec2 uv=vec2(wp.x+wp.z,wp.y)/1.18; vec2 seam=abs(fract(uv)-.5)/max(fwidth(uv),vec2(.001)); diffuseColor.rgb*=.94+.055*grain-.24*(1.-smoothstep(.0,.95,min(seam.x,seam.y)));'
     :n.includes('绿篱')?'diffuseColor.rgb*=.81+.36*grain;'
     :n==='礼堂绿玻'?`
@@ -313,10 +423,27 @@ export async function makeScene(canvas,onStage){
     :n==='教室地砖'?'vec2 cell=abs(fract(wp.xz/0.60)-.5)/max(fwidth(wp.xz/0.60),vec2(.001));diffuseColor.rgb*=.97+.025*grain-.08*(1.-smoothstep(.15,.9,min(cell.x,cell.y)));'
     :n==='若士楼地砖'?'vec2 cell=abs(fract(wp.xz/0.80)-.5)/max(fwidth(wp.xz/0.80),vec2(.001));diffuseColor.rgb*=.98+.02*grain-.07*(1.-smoothstep(.12,.85,min(cell.x,cell.y)));'
     :n==='礼堂米黄石'?'vec2 st=vec2((wp.x+wp.z)/1.10,wp.y/0.75);vec2 sg=abs(fract(st)-.5)/max(fwidth(st),vec2(.001));diffuseColor.rgb*=.95+.04*grain-.12*(1.-smoothstep(.08,.85,min(sg.x,sg.y)));'
+    :n==='广场浅灰石'?'vec2 tp=wp.xz/vec2(.45,.30);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.12,.92,min(cell.x,cell.y));float tv=_h2(tid);float fbm=_vn(wp.xz*.085)*.50+_vn(wp.xz*.24)*.30+_vn(wp.xz*.72)*.20;float blotch=smoothstep(.28,.76,fbm);diffuseColor.rgb*=mix(.97,1.03,tv)*mix(.80,1.11,blotch)*(1.-.16*tline);'
+    :n==='旗台广场石'?'vec2 tp=wp.xz/vec2(.50,.50);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.12,.92,min(cell.x,cell.y));float tv=_h2(tid);float fbm=_vn(wp.xz*.10)*.55+_vn(wp.xz*.30)*.30+_vn(wp.xz*.85)*.15;float blotch=smoothstep(.26,.78,fbm);diffuseColor.rgb*=mix(.975,1.025,tv)*mix(.82,1.10,blotch)*(1.-.15*tline);'
+    :/^西楼(墙砖|小砖|灰砖)$/.test(bn)?`
+      vec2 uv=${bn==='西楼墙砖'?'vec2(wp.x+wp.z,wp.y)/vec2(.45,.3)':bn==='西楼小砖'?'vec2(wp.x+wp.z,wp.x-wp.z)*5.':'wp.xz/.65'};
+      vec2 seam=abs(fract(uv+.5)-.5)/max(fwidth(uv),vec2(.001));
+      diffuseColor.rgb*=mix(.95,1.05,_h2(floor(uv)))*(1.-.30*(1.-smoothstep(.06,.78,min(seam.x,seam.y))));`
+    :cacheKey==='admin-tile'?`
+      vec2 uv=wp.xz*5.;
+      vec2 aa=max(fwidth(uv),vec2(.001));
+      vec2 joint=abs(fract(uv+.5)-.5)/aa;
+      float line=(1.-smoothstep(.05,.76,min(joint.x,joint.y)))*(1.-smoothstep(.32,.95,max(aa.x,aa.y)));
+      diffuseColor.rgb*=mix(.94,1.05,_h2(floor(uv)))*(1.-.44*line);`
+    :n==='本初楼前庭砖'?'vec2 tp=wp.xz/vec2(.28,.17);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.10,.82,min(cell.x,cell.y));float tv=_h2(tid);float fbm=_vn(wp.xz*.16)*.60+_vn(wp.xz*.50)*.40;diffuseColor.rgb*=mix(.91,1.07,tv)*mix(.88,1.07,smoothstep(.24,.76,fbm))*(1.-.38*tline);'
+    :n==='本初楼暖褐台阶'?'vec2 tp=vec2(wp.x/.78,wp.z/.42);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.10,.88,min(cell.x,cell.y));float wear=_vn(vec2(wp.x*.42,wp.z*.18));float fbm=_vn(wp.xz*.35)*.60+_vn(wp.xz*1.2)*.40;diffuseColor.rgb*=mix(.72,1.10,wear*.60+fbm*.40)*(1.-.15*tline);'
+    :n==='广场蓝石条'?'vec2 tp=wp.xz/vec2(.24,.24);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.10,.86,min(cell.x,cell.y));float fbm=_vn(wp.xz*.14)*.60+_vn(wp.xz*.42)*.40;diffuseColor.rgb*=mix(.94,1.05,_h2(tid))*mix(.86,1.10,smoothstep(.26,.76,fbm))*(1.-.22*tline);'
+    :n==='北广场沥青道'?'float fbm=_vn(wp.xz*.14)*.50+_vn(wp.xz*.42)*.30+_vn(wp.xz*1.4)*.20;float joint=1.-smoothstep(.04,.50,abs(fract(wp.x/5.5)-.5)/max(fwidth(wp.x/5.5),.001));float laneWear=.92+.08*sin((wp.z-42.)*1.2);diffuseColor.rgb*=mix(.72,1.16,smoothstep(.20,.80,fbm))*laneWear*(.95+.08*grain)*(1.-.36*joint);'
+    :/广场红石嵌线|广场深灰嵌边/.test(n)?'vec2 tp=wp.xz/vec2(.35,.35);vec2 tid=floor(tp);vec2 cell=abs(fract(tp)-.5)/max(fwidth(tp),vec2(.001));float tline=1.-smoothstep(.12,.92,min(cell.x,cell.y));float fbm=_vn(wp.xz*.12)*.60+_vn(wp.xz*.38)*.40;diffuseColor.rgb*=mix(.97,1.03,_h2(tid))*mix(.86,1.10,smoothstep(.28,.75,fbm))*(1.-.10*tline);'
     :n.includes('铺装')?'vec2 cell=abs(fract(wp.xz*.67)-.5)/max(fwidth(wp.xz*.67),vec2(.001));diffuseColor.rgb*=.97+.04*grain-.105*(1.-smoothstep(.2,1.,min(cell.x,cell.y)));'
     :/场地|草坪/.test(n)?'diffuseColor.rgb*=.94+.12*grain+.052*sin(wp.x*.55)*cos(wp.z*.63);'
     :'diffuseColor.rgb*=.92+.1*grain+.03*sin(wp.y*32.);'
-    shader.fragmentShader='varying vec3 wp; uniform float clockTime,evening;\n'+shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'+noise+style)
+    shader.fragmentShader='varying vec3 wp; uniform float clockTime,evening;\n'+vnoiseFn+'\n'+shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n'+noise+style)
    }
    m.customProgramCacheKey=()=>cacheKey
   }
@@ -348,11 +475,80 @@ export async function makeScene(canvas,onStage){
    scene.add(mirror)
   }
   mesh.userData.id=id
-  mesh.castShadow=!/场馆透玻|菱形球网|教室玻璃|礼堂幕墙透玻|礼堂采光透玻|场地|草坪|铺装|水面|道路/.test(m.name)
+  mesh.castShadow=!/南场(水泥|花砖|绿胶|红胶|篮板)|行政前庭砖|行政青砖|行政东道|行政东草坪|场馆透玻|风雨操场透青玻|风雨操场红砖道|东侧红砖步道|东侧混凝土大道|食堂西道|东侧绿带草坪|宣传栏顶棚玻|北门水泥广场|北门黄标线|北门白标线|庭院风化水泥|庭院深灰步道|庭院北绿带|溪岸砖坪|青少水泥坪|青少迎宾红|青少林荫道|青少砂土|西北绿坪|球场红底|球场绿内|网球蓝底|网球青内|球馆深绿地胶|羽球场蓝|篮球地胶|篮球三秒区褐|球线|羽球黄线|菱形球网|网球菱形网|教室玻璃|礼堂幕墙透玻|礼堂采光透玻|本初楼雨棚透玻|本初楼平台石|路缘绿地|场地|草坪|铺装|水面|道路|广场浅灰石|广场深灰嵌边|广场红石嵌线|旗台广场石|本初楼前庭砖|广场蓝石条|北广场沥青道|路中黄线|广场暖红砖|跑道塑胶红|跑道标线白|跑道接力黄|跑道混凝土边|足球深绿草|足球浅绿草|球场白线|跳远沙坑|操场草角|东门红砖地|垃圾站地坪|垃圾站黄线/.test(m.name)
   mesh.receiveShadow=true
   if(id)buildings.push(mesh)
-  if(/场地|草坪|铺装|水面|道路|球场|跑道/.test(m.name))surfaces.push(mesh)
+  if(/场地|草坪|铺装|水面|道路|球场|跑道|东侧红砖步道|东侧混凝土大道|食堂西道|庭院风化水泥|庭院深灰步道|庭院北绿带|溪岸砖坪|行政东道|行政东草坪/.test(m.name))surfaces.push(mesh)
   scene.add(mesh)
+ }
+ // Bilingual fascia on the south canopy of the international department.
+ const sign=document.createElement('canvas')
+ sign.width=1536;sign.height=216
+ const ink=sign.getContext('2d')
+ ink.fillStyle='#105ba9';ink.fillRect(0,0,1536,216)
+ for(const [r,color] of [[92,'#cc3037'],[89,'white'],[74,'#cf323a'],[71,'#ffe070'],[39,'#c82932'],[30,'#ffe070']]){
+  ink.fillStyle=color;ink.beginPath();ink.arc(119,108,r,0,Math.PI*2);ink.fill()
+ }
+ ink.fillStyle='#315d43';ink.fillRect(116,68,6,86)
+ for(const s of [-1,1]){
+  ink.beginPath();ink.ellipse(119+14*s,61,19,7,-s*.61,0,Math.PI*2);ink.fill()
+ }
+ ink.fillStyle='#c82932';ink.fillRect(84,150,70,6)
+ ink.font='bold 14px Arial';ink.fillText('1955',103,172)
+ ink.fillStyle='white';ink.font='bold 104px "Microsoft YaHei",sans-serif'
+ ;[...'临川第一中学国际部'].forEach((ch,i)=>ink.fillText(ch,260+139*i,124))
+ ink.font='bold 46px Arial';ink.fillText('LinChuan No. 1 Middle School International Department',262,186,1220)
+ const face=new T.CanvasTexture(sign)
+ face.colorSpace=T.SRGBColorSpace;face.anisotropy=4
+ const fascia=new T.Mesh(new T.PlaneGeometry(7.65,1.07),new T.MeshBasicMaterial({map:face}))
+ fascia.position.set(158,4.60,209.27)
+ scene.add(fascia)
+ // Crisp CanvasTexture plaques for 本初楼 (INFO) & 临川一中校史馆 (matching Photos 5 & 6).
+ const makePlaque=(text,w,h,bg,fg,fontPx,x,y,z)=>{
+  const c=document.createElement('canvas')
+  c.width=512;c.height=Math.round(512*h/w)
+  const ct=c.getContext('2d')
+  ct.fillStyle=bg;ct.fillRect(0,0,c.width,c.height)
+  ct.strokeStyle='#c99a3d';ct.lineWidth=14;ct.strokeRect(10,10,c.width-20,c.height-20)
+  ct.fillStyle=fg;ct.textAlign='center';ct.textBaseline='middle'
+  ct.font=`bold ${fontPx}px "Microsoft YaHei","SimHei",sans-serif`
+  ct.fillText(text,256,c.height/2,460)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:t,roughness:.45}))
+  m.position.set(x,y,z);scene.add(m)
+ }
+ makePlaque('本初楼',2.24,1.18,'#dfd2b4','#3a2a1e',120,114.8,5.49,15.86)
+ makePlaque('临川一中校史馆',4.36,0.82,'#442f1f','#f3cf74',56,106.0,6.76,14.94)
+ // West-facing lake walk sign, framed in red.
+ {
+  const c=document.createElement('canvas');c.width=384;c.height=480
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#faf5e9';ctx.fillRect(0,0,384,480)
+  for(let i=0;i<3;i++){
+   ctx.fillStyle=['#c4d6d3','#83a6a6','#476f76'][i]
+   ctx.beginPath();ctx.moveTo(18,248)
+   for(let x=18;x<367;x++)ctx.lineTo(x,146+i*34+30*Math.cos(x*.037+i)+15*Math.sin(x*.061))
+   ctx.lineTo(366,255);ctx.fill()
+  }
+  ctx.textAlign='center';ctx.fillStyle='#81382e';ctx.font='bold 54px "Microsoft YaHei"'
+  ctx.fillText('自我减压',192,335)
+  ctx.font='26px "Microsoft YaHei"';ctx.fillText('讲文明 · 树新风',192,404)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
+  const sign=new T.Mesh(new T.PlaneGeometry(1.07,1.38),new T.MeshStandardMaterial({map:t}))
+  sign.rotation.y=-Math.PI/2;sign.position.set(-90.056,1.44,-38);scene.add(sign)
+ }
+ // Crisp white-on-navy signage on U02 North Gate Police Guardhouse fascia (Fig 13)
+ {
+  const c=document.createElement('canvas');c.width=768;c.height=128
+  const ct=c.getContext('2d');ct.fillStyle='#16386c';ct.fillRect(0,0,768,128)
+  ct.fillStyle='#ffffff';ct.textAlign='center';ct.textBaseline='middle'
+  ct.font='bold 42px "Microsoft YaHei",sans-serif';ct.fillText('POLICE   一体化警务室',384,66,720)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
+  const sm=new T.Mesh(new T.PlaneGeometry(5.6,0.52),new T.MeshBasicMaterial({map:t}))
+  const a=31*Math.PI/180
+  sm.position.set(-100+6*Math.cos(a)-(-3.55)*Math.sin(a),3.36,-(77+6*Math.sin(a)+(-3.55)*Math.cos(a)))
+  sm.rotation.y=a
+  scene.add(sm)
  }
  // The lake and narrow canal share a single mesh. Its bounding sphere covers
  // most of the campus, so test smaller pieces before paying for a second view.
@@ -418,7 +614,7 @@ export async function makeScene(canvas,onStage){
  const ground=new T.Mesh(new T.PlaneGeometry(3200,3200),new T.MeshLambertMaterial({color:0x7d9978}))
  ground.rotation.x=-Math.PI/2;ground.position.y=-1.76;ground.receiveShadow=true;scene.add(ground)
  const box=new T.BoxGeometry()
- const surroundings=buildSurroundings(scene,plan),cityGround=new T.Color(0xd7dfda)
+ const surroundings=buildSurroundings(scene,plan,closeDetails,pillars),cityGround=new T.Color(0xd7dfda)
  const moves=[]
  const wardrobe=[]
  const students=campusStudents(scene,camera,frustum,wardrobe)
@@ -692,8 +888,18 @@ export async function makeScene(canvas,onStage){
    sleeves.visible=altitude<65
   }}
  }
- const forest=buildForest(plan.tree_list)
+ const gate=buildSouthGate(scene,pillars,surfaces,plan.fencePosts)
+ buildEastGate(scene,pillars)
+ const gold=mats.find(m=>m.name==='南门题金')
+ if(gold){gold.color.set(0xffd379);gold.roughness=.32;gold.metalness=.26}
+ const forest=buildForest([
+  ...plan.tree_list.filter(([x,z])=>!(x>145&&x<238&&z>285&&z<312&&x!==151.5||x>234&&x<238&&z>230&&z<=285)),
+  [179.55,289,8,0],[192,289,8,0],[233,305,8,0],[227,310,7,0],
+  ...[239,249,265,277,290].map(z=>[224.2,z,7.4,0]),
+  ...[155,174,193,213].map(x=>[x,313.5,8,0])
+ ])
  const classrooms=buildClassrooms(scene,plan.classrooms,pillars)
+ buildHallExterior(scene,buildings,pillars,closeDetails)
  const hall=buildHall(scene,plan.hallRails)
  // Signs face south, towards the entrances.
  function venueSign(text,x,y,z,w,h,bg){
@@ -708,7 +914,7 @@ export async function makeScene(canvas,onStage){
   const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}))
   panel.geometry.translate(x,y,z);panel.geometry.computeBoundingBox();scene.add(panel);closeDetails.push({mesh:panel,range:75})
  }
- venueSign('临川一中   ·   羽毛球混合团体赛',-87,2.45,-16.22,13,3.5,'#ba4930')
+ venueSign('临川一中   ·   羽毛球混合团体赛',-87,2.45,-26.22,13,3.5,'#ba4930')
  const stalls=['面点','粉面','家常菜','小炒','套餐','蒸菜','汤品']
  for(let i=0;i<13;i++) venueSign(String(i+1).padStart(2,'0')+'   '+stalls[i%7],-21+i*4,3.31,-39.87,3.9,.7,'#83442c')
  const glow=new T.Group()
@@ -720,6 +926,11 @@ export async function makeScene(canvas,onStage){
  const halo=new T.SpriteMaterial({map,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
  // A narrow highlight follows the eye on wet paving. Batch all lamp footprints together.
  const bulbs=[]
+ for(const [x,z,h] of gate?.lights||[]){
+   const star=new T.Sprite(halo);star.position.set(x,h,z)
+   star.scale.setScalar(5);glow.add(star)
+   bulbs.push([x,z,.105,h])
+ }
  for(const [x,z,kind=0,...offsets] of plan.lights){
    for(const dx of offsets.length?offsets:[0]){
      const star=new T.Sprite(halo);star.position.set(x+dx,kind===1?6.81:kind===2?3.85:5.05,z)
@@ -777,6 +988,8 @@ export async function makeScene(canvas,onStage){
  function light(i){
    renderer.toneMappingExposure=[1.05,1.02,.96][i]
    glow.visible=i===2
+   gate?.setTheme(i)
+   gold?.emissive.set([0x492900,0x865015,0xffbd49][i])
    surroundings.setTheme(i)
    classrooms.setTheme(i)
    hall.setTheme(i)
@@ -807,9 +1020,9 @@ export async function makeScene(canvas,onStage){
  // Tint planted surfaces only. Keep buildings and sports markings legible.
  const planting=[]
  for(const m of mats){
-  const lawn=/^(场地|草坪|庭院草坪)$/.test(m.name)
+  const lawn=/^(场地|草坪|庭院草坪|庭院北绿带|行政东草坪)$/.test(m.name)
   const tree=/^香樟/.test(m.name)
-  if(lawn||tree||/花坛深绿|连廊灌木深|溪岸灌木|溪岸芦苇|金叶女贞|绿篱/.test(m.name)){
+  if(lawn||tree||/花坛深绿|连廊灌木深|溪岸灌木|溪岸芦苇|金叶女贞|绿篱|庭院冬青|溪岸冬青|行政东冬青/.test(m.name)){
    planting.push({m,spring:m.color.clone(),summer:m.color.clone().multiplyScalar(.79),
     autumn:new T.Color(lawn?0xafa35e:tree?0x476638:0x897838),
     winter:new T.Color(lawn?0x969260:tree?0x304e39:0x626b43),coverage:lawn?.92:tree?.38:.65})

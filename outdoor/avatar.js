@@ -812,10 +812,10 @@ function baby(root,girl,view){
 // X/Z coordinates are straight, unobstructed stretches on the walk grid.
 export function campusStudents(scene,camera,frustum,wardrobe){
  const paths=[
-  ['z',85.7,85,284,1.42],['z',121,85,284,1.36],['z',-36.7,83,244,1.48],
-  ['x',316,76,135,1.28],['x',43.3,-130,-48,1.38],['z',169,-70,35,1.32],
-  ['z',87.8,81,255,4.6],['z',118.8,81,255,4.9],['z',-39.1,83,249,4.4],
-  ['x',40.8,-138,-48,4.5],['z',225,-17,180,4.7]
+  ['z',83.2,85,284,1.42],['z',121,85,284,1.36],['z',-44.2,92,214,1.48],
+  ['x',316,76,135,1.28],['x',34.4,-130,-42,1.38],['z',169,-70,35,1.32],
+  ['z',86.0,81,255,4.6],['z',118.8,81,255,4.9],['z',-46.0,92,214,4.4],
+  ['x',36.8,-134,-42,4.5],['z',225,-17,180,4.7]
  ]
  const routes=Array.from({length:47},(_,j)=>paths[j<34?j%6:6+(j-34)%5])
  const batches=new Map(),material=new T.MeshLambertMaterial()

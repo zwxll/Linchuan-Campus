@@ -90,6 +90,7 @@ function readAccessor(gltf, bin, accIdx) {
 }
 
 function getRange(matName, nodeName) {
+  if (matName === '南门题金') return 105 // Keep lettering visible from the default gate viewpoint.
   // Keep the dense extruded restroom lettering separate from structural walls.
   if (/^(男厕|女厕)(\.\d+)?$/.test(nodeName)) return 18
   if (RANGE_95.test(matName)) return 95
@@ -171,14 +172,22 @@ function encodeGLB(glbBuffer) {
       const id = (node.extras && node.extras.layout_id) || (mesh.extras && mesh.extras.layout_id) || ''
       const nodeName = node.name || ''
       const nm = normalMat3(worldMat)
-      const isPillar = PILLAR_RE.test(nodeName)
+      const hallBase = id === 'HALL' && nodeName.endsWith('· 基座')
+      const isPillar = PILLAR_RE.test(nodeName) || (id === 'HALL' && /外柱|平台支柱|南沿支柱/.test(nodeName))
       const m0 = worldMat[0], m1 = worldMat[1], m2 = worldMat[2]
       const m4 = worldMat[4], m5 = worldMat[5], m6 = worldMat[6]
       const m8 = worldMat[8], m9 = worldMat[9], m10 = worldMat[10]
       const m12 = worldMat[12], m13 = worldMat[13], m14 = worldMat[14]
 
       for (const prim of mesh.primitives) {
-        const gltfMat = gltf.materials[prim.material]
+        // Rebuild the east wing in hall-exterior.js. Replace the solid hall base with a hollow lightwell slab.
+        if (id === 'U01' || (id === 'HALL' && /(?:基座|入口横平台|平台支柱|南沿支柱)(\.\d+)?$/.test(nodeName)) || nodeName === 'HALL 阶梯教室 · 米白石材') continue
+        // The south gate now has a tapered granite wall and continuous carved rails.
+        if (/^西岸临水栏[杆柱]/.test(nodeName) || (id === 'GATE' && /临水栏[杆柱]|侧装饰窗|东侧窗框|校名墙| · 压顶$/.test(nodeName))) continue
+        let gltfMat = gltf.materials[prim.material]
+        if (id === 'GATE' && nodeName.endsWith('门前广场')) gltfMat = {...gltfMat, name:'南门沥青道路'}
+        if (nodeName === 'GATE 江西省临川第一中学') gltfMat = {...gltfMat, name:'南门题金'}
+        if (hallBase) gltfMat = {...gltfMat, name:'若士楼地砖', pbrMetallicRoughness:{baseColorFactor:[.49,.47,.44,1]}}
         const matName = gltfMat?.name || ''
         const porch = (id === 'HALL' && PORCH_RE.test(matName)) ? 1 : 0
         const matIdx = getMatIndex(gltfMat, porch)
@@ -202,7 +211,7 @@ function encodeGLB(glbBuffer) {
           const wy = m1 * x + m5 * y + m9 * z + m13
           const wz = m2 * x + m6 * y + m10 * z + m14
           wPos[i * 3] = wx
-          wPos[i * 3 + 1] = wy
+          wPos[i * 3 + 1] = hallBase ? Math.max(2.95, wy) : wy
           wPos[i * 3 + 2] = wz
           if (isPillar) {
             if (wx < minX) minX = wx
@@ -245,7 +254,17 @@ function encodeGLB(glbBuffer) {
         }
         if (isPillar && vc > 0) pillars.push([minX, minY, minZ, maxX, maxY, maxZ])
 
-        const indices = iAcc ? iAcc.arr : Uint32Array.from({ length: vc }, (_, i) => i)
+        let indices = iAcc ? iAcc.arr : Uint32Array.from({ length: vc }, (_, i) => i)
+        // Remove old cross rail across terrace and any skylight tubes protruding outside the curved rotunda roof.
+        if (id === 'HALL' && matName === '不锈钢栏杆') {
+          indices = indices.filter((v, i) => {
+            const j = indices[i - i % 3] * 3
+            const wx = wPos[j], wy = wPos[j + 1], wz = wPos[j + 2]
+            if (wx > 188.8 && Math.abs(wz - 268.15) < .1) return false
+            if (wy > 14.0 && wz > 256 && ((wx - 172) / 21.6) ** 2 + ((wz - 255) / 16.6) ** 2 > 1.0) return false
+            return true
+          })
+        }
 
         if (matName === '校界栏杆') {
           // Partition triangles into 80m cells matching railSections in scene.js.

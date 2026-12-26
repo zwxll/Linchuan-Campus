@@ -59,11 +59,17 @@ async function start(){
   makeScene(canvas,setLoad),
  ])
  const grid=new Uint8Array(gridBuf)
- const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-40],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
+ const shop=plan.spots.find(s=>s[0]==='U01')
+ if(shop)shop.splice(1,3,'校园超市',221.5,243)
+ const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-41.5],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
  const byId=Object.fromEntries(all.map(s=>[s[0],s]))
  const path=['ALL','GATE','GARDEN','HALL','STATUE','TEACH_E1','INFO','CANTEEN','LAKE','GYM','TRACK','TEACH_W2','POND','ADMIN']
- const land={ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,41],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[38,301],STAND:[-123,131],FLAG:[105,89],U01:[227,268]}
+ const land={TEACH_TB:[156,218],ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,31],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[43.8,302],STAND:[-123,131],FLAG:[105,89],U01:[230,243]}
  function surface(x,z){
+  if((x>=144&&x<=234.5&&z>=296&&z<=311.5)||
+     (x>=221.5&&x<=234.5&&z>=230&&z<296)||(x>=181&&x<=189&&z>=285&&z<296)||
+     (x>=145&&x<=198&&z>=213.5&&z<222.5)||
+     (x>184&&x<200.5&&z>266&&z<276.5))return 0
   let u=Math.round((x+280)*2),v=Math.round((z+170)*2)
   const q=u<0||v<0||u>=1120||v>=1100?255:grid[v*1120+u]
   return q===255?null:q/20
@@ -90,11 +96,22 @@ async function start(){
    const d=Math.abs(h-curY)
    if(d<=.72&&d<bestD){best=h;bestD=d}
   }
-  consider(surface(x,z))
+  // The walk mask stores only one elevation. Retain the upper foyer over the open garage.
+  if(curY<.72&&((x>=145&&x<=199&&z>=222&&z<=268)||
+    (x>=144&&x<=200.5&&z>=268&&z<=285)||(x>=195.5&&x<=222&&z>=230&&z<=296)))return 0
+  if(curY>=3.28&&curY<4&&((x>184&&x<200.5&&z>266&&z<276.5)||(x>=143.5&&x<155&&z>277&&z<=285.5)))return null
+  // Check plan.decks BEFORE walk.bin so raised 1F slabs (0.30/0.48/0.50/0.60) and higher
+  // overlapping flat decks (podiums, open stalls, lecture hall) never sink into ground=0.
+  let deckH=null
   if(plan.decks){
    for(const d of plan.decks){
     if(x>=d.x0&&x<=d.x1&&z>=d.z0&&z<=d.z1){
-     const h=d.y1===undefined?d.y0:d.y0+(d.y1-d.y0)*(d.eastWest?(x-d.x0)/(d.x1-d.x0):(z-d.z0)/(d.z1-d.z0))
+     if(d.r!==undefined){
+      const rr=Math.hypot(x-(d.x0+d.x1)/2,z-(d.z0+d.z1)/2)
+      if(rr>d.r||(d.rMin!==undefined&&rr<d.rMin))continue
+     }
+     const t=d.pyramid?Math.min(1,Math.max(0,Math.min((d.z1-z)/(d.z1-d.z0),(x-d.x0)/d.wing,(d.x1-x)/d.wing))):(d.eastWest||d.climbX)?(x-d.x0)/(d.x1-d.x0):(z-d.z0)/(d.z1-d.z0)
+     const h=d.y1===undefined?d.y0:d.y0+(d.y1-d.y0)*t
      // The ground mask overlaps the first flight. Follow the ramp for
      // navigation, but use the ten actual treads from model.py for feet.
      if(d.y1!==undefined&&Math.abs(h-curY)<=.72){
@@ -102,10 +119,12 @@ async function start(){
       const base=Math.min(d.y0,d.y1),stepH=Math.abs(d.y1-d.y0)/steps
       return tread?base+.04+stepH*clamp(Math.ceil((h-base)/stepH),1,steps):h
      }
-     consider(h)
+     if(d.y1===undefined&&Math.abs(h-curY)<=.72&&(deckH===null||h>deckH))deckH=h
     }
    }
   }
+  if(deckH!==null)best=deckH
+  else consider(surface(x,z))
   if(best===null&&curY>=3.28&&(!tread||curY>18.01)){
    const roof=roofAt(x,z)
    // A rider can step down from low roof equipment, but not off the building.
@@ -144,7 +163,7 @@ async function start(){
   walkDataReady=true
   for(const {geometry:g,material,userData:{id}} of buildings){
    if(!g.boundingBox)g.computeBoundingBox()
-   if(/^(陶砖|砖红|连廊深红砖|楼梯间陶砖隔墙)$/.test(material.name)){
+   if(/^(陶砖|砖红|连廊深红砖|楼梯间陶砖隔墙|西楼墙砖|隔间板)$/.test(material.name)){
     const p=g.attributes.position,index=g.index
     for(let i=0;i<(index?index.count:p.count);i+=3){
      const face=new T.Triangle()
@@ -180,15 +199,16 @@ async function start(){
  }
  // The handrails flank the gap between each pair of parallel flights.
  // Keep the whole body clear, including at the bends on the landings.
- const dividers=plan.decks.filter(d=>d.y1<=.5&&d.y0>d.y1).map(d=>{
-  const v=d.eastWest?d.z0-.15:d.x1+.05
+ const dividers=plan.decks.filter(d=>!d.open&&!d.pyramid&&d.y1<=.5&&d.y0>d.y1).map(d=>{
+  const v=d.eastWest?(d.reverse?d.z1+.15:d.z0-.15):d.x1+.05
   return d.eastWest
    ?new T.Box3(new V(d.x0-.3,0,v-.55),new V(d.x1+.3,19,v+.55))
    :new T.Box3(new V(v-.55,0,d.z0-.3),new V(v+.55,19,d.z1+.3))
  })
  for(const d of plan.decks){
   if(d.y1===undefined||Math.abs(d.y1-18)>.05)continue
-  if(d.eastWest)dividers.push(new T.Box3(new V(d.x1-.32,17.8,d.z1-.06),new V(d.x1+.28,19.5,d.z1+2.55)))
+  if(d.reverse)dividers.push(new T.Box3(new V(d.x1-.32,17.8,d.z0-2.55),new V(d.x1+.28,19.5,d.z0+.06)))
+  else if(d.eastWest)dividers.push(new T.Box3(new V(d.x1-.32,17.8,d.z1-.06),new V(d.x1+.28,19.5,d.z1+2.55)))
   else dividers.push(new T.Box3(new V(d.x0-(d.x1-d.x0)-.2,17.8,d.z1-.32),new V(d.x0+.22,19.5,d.z1+.28)))
  }
  const bodyBox=new T.Box3()
@@ -343,7 +363,8 @@ async function start(){
   const roof=roofAt(focus.x,focus.z)
   const onRoof=roof!==null&&roof<=focus.y
   const [x,z]=onRoof?[focus.x,focus.z]:nearest(focus.x,focus.z)
-  landing=new V(x,onRoof?roof:surface(x,z),z)
+  const sy=onRoof?roof:(surface(x,z)??0)
+  landing=new V(x,onRoof?roof:(surfaceAt(x,z,sy)??sy),z)
   if(!onRoof&&plan.decks){
    let bestDeck=null
    for(const d of plan.decks){
@@ -453,15 +474,18 @@ async function start(){
   const [,,x,z]=byId[id]
   if(foot){
    let [u,v]=nearest(...(pt||land[id]||[x,z+(/DORM/.test(id)?14:19)]))
-   if(!pt)yaw=id==='ALL'||id==='GATE'?-.1:Math.atan2(u-x,v-z)
-   focus.set(u,surface(u,v),v);tilt=firstPerson?eyePitch:.155;heading=yaw
+   if(!pt)yaw=id==='TEACH_TB'?0:id==='ALL'||id==='GATE'?-.1:Math.atan2(u-x,v-z)
+   const sy=surface(u,v)??0
+   focus.set(u,surfaceAt(u,v,sy)??sy,v);tilt=firstPerson?eyePitch:.155;heading=yaw
   }else{
    yaw=id==='ALL'?.46:id==='EAST_GATE'?1.43:id==='U02'?-2.63:.24
    tilt=id==='ALL'?.79:id==='GATE'?.49:.61
    dist=({ALL:Math.max(648,594/camera.aspect),TRACK:246,GATE:113,GARDEN:44,LAKE:62,POND:59,TOWER:72,STATUE:49,FLAG:58,STAND:146,INFO:149,U02:62,EAST_GATE:84,B_N:146})[id]||124
    focus.set(id==='ALL'?17:x,id==='ALL'?2:/TEACH|INFO|DORM|ADMIN/.test(id)?8:3,id==='ALL'?154:z)
-   if(id==='TOWER'){focus.set(69,13.7,304);yaw=.76;tilt=.17;dist=39}
+   if(id==='TOWER'){focus.set(x,13.7,z);yaw=1.13;tilt=.17;dist=39}
    if(id==='GATE'){focus.set(101,7,306);yaw=.18;tilt=.24;dist=56}
+   if(id==='U01'){focus.set(221.5,3.6,243);yaw=1.36;tilt=.1;dist=13}
+   if(id==='TEACH_TB'){focus.set(174,9,200);yaw=-1.08;tilt=.65;dist=83}
    if(id==='HALL'){focus.set(170,8,268);yaw=-.24;tilt=.18;dist=56}
    if(id==='POND'){yaw=-.55;tilt=.66;dist=47}
    if(id==='ADMIN'){yaw=-.23;tilt=.53;dist=76}
@@ -761,7 +785,7 @@ async function start(){
   }
   if(!walking&&!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
   pendingYaw-=dx*(walking?.004:.0012)
-  pendingTilt+=dy*(walking?.0032:-.001)
+  pendingTilt+=dy*(walking?.0032:.001)
  })
  function unlock(){
   freeLook=false
@@ -916,7 +940,7 @@ async function start(){
    dots.length=0;c.font='bold 21px Microsoft Yahei';c.textAlign='center';c.textBaseline='middle'
    for(const [id,n,x,z] of all.slice(1)){
     if(['FLAG','TOWER','STAND','NET','YARD'].includes(id))continue
-    const label=n.replace(/第(.)教学楼国际部/,'国际部 $1').replace(/第.教学楼/,'').replace('小卖铺等商店','商店')
+    const label=n.replace(/第.教学楼(?=.)/,'').replace('小卖铺等商店','商店')
     let u=(x+280)*2,v=(z+170)*2,w=c.measureText(label).width+18
     if(id==='POND')u-=25
     if(id==='U01')u+=24
@@ -958,7 +982,7 @@ async function start(){
  function enterVenue(id){
   stop();$('atlas').close()
   const gym=id==='GYM'
-  visit(id,true,gym?[-89,11]:[1,9],false)
+  visit(id,true,gym?[-89,1]:[1,9],false)
   yaw=heading=gym?pi+.24:0
   tilt=.055
   toast(gym?'已进入风雨操场':'已进入食堂 · 一层')

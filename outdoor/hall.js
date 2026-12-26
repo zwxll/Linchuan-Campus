@@ -4,15 +4,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 function makePlaqueTex(){
  const c=document.createElement('canvas');c.width=512;c.height=360
  const x=c.getContext('2d')
- // White stone plaque with crisp crimson-red double border matching Photo 5!
+ // White stone plaque with crisp brown double border matching Photo 5!
  x.fillStyle='#f4f0e8';x.fillRect(0,0,512,360)
- x.strokeStyle='#9e1f24';x.lineWidth=14;x.strokeRect(16,16,480,328)
- x.strokeStyle='#b83236';x.lineWidth=3;x.strokeRect(32,32,448,296)
+ x.strokeStyle='#624334';x.lineWidth=14;x.strokeRect(16,16,480,328)
+ x.strokeStyle='#805b43';x.lineWidth=3;x.strokeRect(32,32,448,296)
  // Small golden emblem header
- x.fillStyle='#9e1f24';x.font='bold 34px "Microsoft YaHei",serif';x.textAlign='center';x.textBaseline='middle'
+ x.fillStyle='#624334';x.font='bold 34px "Microsoft YaHei",serif';x.textAlign='center';x.textBaseline='middle'
  x.fillText('临川一中',256,108)
  x.strokeStyle='#c8a45c';x.lineWidth=3;x.beginPath();x.moveTo(136,144);x.lineTo(376,144);x.stroke()
- x.fillStyle='#8c1a1f';x.font='bold 104px "KaiTi","Microsoft YaHei",serif'
+ x.fillStyle='#624334';x.font='bold 104px "KaiTi","Microsoft YaHei",serif'
  x.fillText('若士楼',256,238)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }

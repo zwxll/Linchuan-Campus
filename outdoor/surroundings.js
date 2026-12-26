@@ -1,8 +1,9 @@
+import {southStreet} from './south-street.js'
 import * as T from 'three'
 import {winterBranches} from './winter-branches.js'
 
 // Photo-matched urban surroundings strictly outside the campus boundary and outer roads.
-export function buildSurroundings(scene, plan) {
+export function buildSurroundings(scene, plan, closeDetails, pillars) {
   const poly = plan.boundary || []
   const group = new T.Group()
   group.name = 'surrounding-city'
@@ -170,8 +171,7 @@ export function buildSurroundings(scene, plan) {
   // === ZONE 1: SOUTH ACROSS 学成路 — 3-Tier Height Layout (Fig. 1) ===
   // Row 1: Uniform tall ~12F street-facing terracotta slabs ALL along 学成路 (red-circled style)
   addSouthShopSlab(-14, 372, 54, 14, 37.5, 0)
-  addSouthShopSlab(56, 372, 68, 14, 38.0, 0)
-  addSouthShopSlab(154, 372, 74, 14, 38.5, 0)
+  const street = southStreet(group,addSolid,addSlab,closeDetails,pillars)
   addSouthShopSlab(224, 372, 46, 14, 37.5, 0)
   addSouthShopSlab(-78, 381, 56, 14, 37.5, -0.155)
   addSouthShopSlab(-142, 392, 56, 14, 38.0, -0.175)
@@ -324,16 +324,29 @@ export function buildSurroundings(scene, plan) {
       addSolid(jx + (rnd() - 0.5) * w * 0.3, jz, 3.2, 3.0, 2.1, 0xd9dde0, h + 0.5)
     }
   }
-  // Tall white cylindrical water/signal tower behind 风雨操场 (Photo 6 top-center)
-  if (canPlace(-78, -138, 6, 6, 12)) {
-    const wtMat = new T.MeshLambertMaterial({ color: 0xe8eaec })
-    const shaft = new T.Mesh(new T.CylinderGeometry(1.1, 1.5, 30, 12), wtMat)
-    shaft.position.set(-78, 13.3, -138)
-    const tank = new T.Mesh(new T.CylinderGeometry(4.2, 2.6, 5.5, 16), new T.MeshLambertMaterial({ color: 0xd0d6dc }))
-    tank.position.set(-78, 29.8, -138)
-    const cap = new T.Mesh(new T.ConeGeometry(4.4, 2.0, 16), new T.MeshLambertMaterial({ color: 0x9aa4ad }))
-    cap.position.set(-78, 33.5, -138)
-    group.add(shaft, tank, cap)
+  // Iconic campus mushroom water tower is now modeled in outdoor/gym_complex.py.
+  // Dense Continuous NW Off-Campus 5-7 Storey Apartment Wall behind B_N, TENNIS & U02 (Figs 4, 5, 10, 12!)
+  const nwAptCols = [0xd8d2c7, 0xd4be8e, 0xcac6bf, 0xc9b5a0, 0xdedad2, 0xc4c7c9]
+  const nwAptList = [
+    [-250, -76, 30, 13, 20, 0.0],
+    [-250, -112, 32, 13, 21, 0.0],
+    [-246, -146, 30, 13, 19, 0.0],
+    [-214, -150, 32, 13, 22, 0.0],
+    [-182, -152, 30, 13, 20, 0.0],
+    [-152, -150, 28, 13, 21, 0.25],
+    [-128, -136, 26, 13, 22, 0.50],
+    [-106, -118, 26, 13, 21, 0.54],
+    [-86, -102, 24, 13, 20, 0.54],
+    [-64, -96, 24, 13, 19, 0.54],
+    [-44, -102, 24, 13, 20, 0.48],
+    [-22, -112, 24, 13, 21, 0.42],
+  ]
+  for (let i = 0; i < nwAptList.length; i++) {
+    const [nx, nz, w, d, h, ry] = nwAptList[i]
+    if (!canPlace(nx, nz, w, d, 10)) continue
+    addSlab(nx, nz, w, d, h, nwAptCols[i % nwAptCols.length], 0, ry)
+    addSolid(nx, nz, w + 0.5, d + 0.5, 0.7, i % 3 === 1 ? 0x8d473a : 0x525c66, h, ry)
+    addSolid(nx, nz, w * 0.28, d * 0.5, 2.2, 0xd8dce0, h + 0.7, ry)
   }
   // Northern High-Rise Horizon (Photo 8 top skyline)
   for (const [nx, nz, w, d, h, col] of [
@@ -414,6 +427,8 @@ export function buildSurroundings(scene, plan) {
   for (let x = -230; x <= 250; x += 15) {
     if (x < 60 || x > 148) pushT(x, 362, 7.8 + rnd() * 2.2) // 学成路 south curb
   }
+  for(const x of [65,80,94,117,132,146]) pushT(x,360,5.6)
+  for(const x of [99,111]) pushT(x,384,7.2)
   for (let z = -310; z <= 350; z += 16) {
     if (z < 12 || z > 62) pushT(250, z, 8.2 + rnd() * 2.0)  // 才都大道 west curb
     pushT(299, z, 8.2 + rnd() * 2.0)                        // 才都大道 east curb
@@ -475,6 +490,7 @@ export function buildSurroundings(scene, plan) {
     setSeason,setSnow,
     setTheme(i) {
       uNight.value = i === 2 ? 1.0 : i === 1 ? 0.28 : 0.0
+      street.emissiveIntensity = uNight.value * .78
       lbMat.emissiveIntensity = i === 2 ? 0.78 : i === 1 ? 0.35 : 0.12
       bsLightMat.emissiveIntensity = i === 2 ? 1.15 : i === 1 ? 0.45 : 0.15
     },
