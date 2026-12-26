@@ -1,3 +1,4 @@
+import {modelGround} from './floors.mjs'
 import {buildSouthGate} from './south-gate.js'
 import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -219,7 +220,7 @@ export async function makeScene(canvas,onStage){
   onStage?.('build')
   await new Promise(r=>requestAnimationFrame(r))
  }
- const decoded=decodeLCP3(raw)
+ const decoded=decodeLCP3(raw),floorHeight=modelGround(decoded)
  const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight()
  sun.target.position.set(0,0,105)
  scene.add(sun,sun.target,hemi)
@@ -618,7 +619,7 @@ export async function makeScene(canvas,onStage){
  const surroundings=buildSurroundings(scene,plan,closeDetails,pillars),cityGround=new T.Color(0xd7dfda)
  const moves=[]
  const wardrobe=[]
- const students=campusStudents(scene,camera,frustum,wardrobe)
+ const students=campusStudents(scene,camera,frustum,wardrobe,floorHeight)
  // All 14 cars use the same six parts. One instance buffer also serves the mirror.
  const cars=new T.InstancedMesh(box,new T.MeshLambertMaterial(),14*6)
  const part=new T.Object3D(),car=new T.Object3D(),paint=new T.Color()
@@ -1056,7 +1057,7 @@ export async function makeScene(canvas,onStage){
   renderer.shadowMap.needsUpdate=true
  }
  light(0)
- return {wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
+ return {ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)

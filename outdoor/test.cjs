@@ -2,7 +2,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
 ;(async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']})
  try{
- const page=await browser.newPage({hasTouch:!process.argv.includes('--look'),viewport:{width:1220,height:760}})
+ const page=await browser.newPage({hasTouch:!process.argv.includes('--look')&&!process.argv.includes('--stairs'),viewport:{width:1220,height:760}})
  await page.context().setOffline(true)
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,350))})
@@ -213,28 +213,29 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    map.onclick({clientX:r.left+r.width/2+96*s,clientY:r.top+r.height/2+8*s})
   })
   await page.waitForTimeout(700)
-  await page.mouse.move(230,390);await page.mouse.down()
-  await page.mouse.move(830,390,{steps:8});await page.mouse.up()
+  await page.mouse.click(230,390)
+  await page.waitForFunction(()=>!!document.pointerLockElement)
+  await page.mouse.move(410,390,{steps:8})
   await shot('stairs-turn')
   const pos=()=>page.evaluate(()=>window.eye)
   console.log(await pos())
   assert((await pos())[1]<3,'camera should stay below the stairwell ceiling')
   await page.keyboard.press('v')
-  await page.keyboard.press('Alt')
-  await page.waitForFunction(()=>!document.pointerLockElement)
   await shot('stairs-first')
   const start=await pos()
-  await page.mouse.move(150,390);await page.mouse.down()
-  // Return to the stair axis with the current 0.004 rad/px mouse gain.
-  await page.mouse.move(1096,390,{steps:8});await page.mouse.up()
+  // Pointer lock keeps looking between clicks. Align with the stair axis.
+  const angle=await page.evaluate(()=>window.angle)
+  await page.mouse.move(410-Math.round(angle/.004),390,{steps:8})
   await shot('stairs-up')
   const turned=await pos();console.log({start,turned})
   assert(Math.abs(turned[1]-start[1])<.01&&Math.hypot(turned[0]-start[0],turned[2]-start[2])<.4,'turn around the neck')
-  await page.keyboard.down('w');await page.waitForTimeout(2900);await page.keyboard.up('w')
+  await page.keyboard.down('w')
+  await page.waitForFunction(y=>window.eye[1]>y+.4,start[1],{timeout:10000})
+  await page.keyboard.up('w');await page.keyboard.press('Alt')
   await shot('stairs-climb')
   assert((await pos())[1]>start[1]+.25)
   await page.keyboard.press('v');await shot('stairs-follow')
-  assert(await page.isVisible('#front')&&!errors.length)
+  assert(await page.locator('#front').evaluate(button=>!button.hidden)&&!errors.length)
   return
  }
  if(process.argv.includes('--controls')){

@@ -1,3 +1,4 @@
+import {walkFloors} from './floors.mjs'
 import {campusClock} from './campus-clock.js'
 import {alumniBoard} from './alumni.js'
 import {makePlayer} from './avatar.js'
@@ -54,7 +55,7 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
+ const [gridBuf,{ground,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -65,15 +66,7 @@ async function start(){
  const byId=Object.fromEntries(all.map(s=>[s[0],s]))
  const path=['ALL','GATE','GARDEN','HALL','STATUE','TEACH_E1','INFO','CANTEEN','LAKE','GYM','TRACK','TEACH_W2','POND','ADMIN']
  const land={TEACH_TB:[156,218],ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,31],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[43.8,302],STAND:[-123,131],FLAG:[105,89],U01:[230,243]}
- function surface(x,z){
-  if((x>=144&&x<=234.5&&z>=296&&z<=311.5)||
-     (x>=221.5&&x<=234.5&&z>=230&&z<296)||(x>=181&&x<=189&&z>=285&&z<296)||
-     (x>=145&&x<=198&&z>=213.5&&z<222.5)||
-     (x>184&&x<200.5&&z>266&&z<276.5))return 0
-  let u=Math.round((x+280)*2),v=Math.round((z+170)*2)
-  const q=u<0||v<0||u>=1120||v>=1100?255:grid[v*1120+u]
-  return q===255?null:q/20
- }
+ const {surface,surfaceAt}=walkFloors(grid,plan.decks,ground,roofAt)
  // Cast against the visible roof shape, not the rectangular flight exclusion zone.
  const roofMeshes=buildings.filter(m=>/^(TEACH_|CONN_|DORM_|AUX_|INFO|HALL|STAFF|ADMIN|CANTEEN|GYM|YOUTH|U01|STAND)/.test(m.userData.id))
  const down=new T.Raycaster(new V(),new V(0,-1,0)),roofHits=[]
@@ -88,50 +81,6 @@ async function start(){
   let top=null
   for(const hit of roofHits)if(!top||hit.distance<top.distance)top=hit
   return top&&top.point.y>=4&&top.face.normal.y>.7?top.point.y:null
- }
- function surfaceAt(x,z,curY,tread=false){
-  let best=null,bestD=99
-  const consider=h=>{
-   if(h===null)return
-   const d=Math.abs(h-curY)
-   if(d<=.72&&d<bestD){best=h;bestD=d}
-  }
-  // The walk mask stores only one elevation. Retain the upper foyer over the open garage.
-  if(curY<.72&&((x>=145&&x<=199&&z>=222&&z<=268)||
-    (x>=144&&x<=200.5&&z>=268&&z<=285)||(x>=195.5&&x<=222&&z>=230&&z<=296)))return 0
-  if(curY>=3.28&&curY<4&&((x>184&&x<200.5&&z>266&&z<276.5)||(x>=143.5&&x<155&&z>277&&z<=285.5)))return null
-  // Check plan.decks BEFORE walk.bin so raised 1F slabs (0.30/0.48/0.50/0.60) and higher
-  // overlapping flat decks (podiums, open stalls, lecture hall) never sink into ground=0.
-  let deckH=null
-  if(plan.decks){
-   for(const d of plan.decks){
-    if(x>=d.x0&&x<=d.x1&&z>=d.z0&&z<=d.z1){
-     if(d.r!==undefined){
-      const rr=Math.hypot(x-(d.x0+d.x1)/2,z-(d.z0+d.z1)/2)
-      if(rr>d.r||(d.rMin!==undefined&&rr<d.rMin))continue
-     }
-     const t=d.pyramid?Math.min(1,Math.max(0,Math.min((d.z1-z)/(d.z1-d.z0),(x-d.x0)/d.wing,(d.x1-x)/d.wing))):(d.eastWest||d.climbX)?(x-d.x0)/(d.x1-d.x0):(z-d.z0)/(d.z1-d.z0)
-     const h=d.y1===undefined?d.y0:d.y0+(d.y1-d.y0)*t
-     // The ground mask overlaps the first flight. Follow the ramp for
-     // navigation, but use the ten actual treads from model.py for feet.
-     if(d.y1!==undefined&&Math.abs(h-curY)<=.72){
-      const steps=d.steps||10
-      const base=Math.min(d.y0,d.y1),stepH=Math.abs(d.y1-d.y0)/steps
-      return tread?base+.04+stepH*clamp(Math.ceil((h-base)/stepH),1,steps):h
-     }
-     if(d.y1===undefined&&Math.abs(h-curY)<=.72&&(deckH===null||h>deckH))deckH=h
-    }
-   }
-  }
-  if(deckH!==null)best=deckH
-  else consider(surface(x,z))
-  if(best===null&&curY>=3.28&&(!tread||curY>18.01)){
-   const roof=roofAt(x,z)
-   // A rider can step down from low roof equipment, but not off the building.
-   if(roof!==null&&best===null&&curY>=roof&&curY-roof<=1)return roof
-   consider(roof)
-  }
-  return best
  }
  function nearest(x,z){
   if(surface(x,z)!=null&&!hitsWall(x,surface(x,z),z))return [x,z]
@@ -674,11 +623,12 @@ async function start(){
    let steps=null
    if(!ride&&!air&&!landing&&!laugh){
     const center=stepHeight()
-    const ahead=moving?stepHeight(.4):center,behind=moving?stepHeight(-.4):center,rise=ahead-behind
+    const ahead=stepHeight(moving ? .4 : .16),behind=stepHeight(moving?-.4:-.1),rise=ahead-behind
+    const edge=Math.max(ahead,behind,stepHeight(0,.16),stepHeight(0,-.16))-center
     // Smooth the pelvis and chase camera, never the collision position.
     const target=focus.y+(moving?.12:1)*(center-focus.y)
     bodyOffset=clamp(T.MathUtils.damp(bodyOffset+y-focus.y,target-focus.y,20,dt),-.12,.24)
-    if(Math.abs(center-focus.y)>.001||Math.abs(rise)>.025||Math.abs(bodyOffset)>.015||Math.abs(focus.y-y)>.025){
+    if(edge>.01||Math.abs(center-focus.y)>.001||Math.abs(rise)>.025||Math.abs(bodyOffset)>.015||Math.abs(focus.y-y)>.025){
      steps={rise,height:stepHeight}
     }
    }else bodyOffset=0
@@ -697,7 +647,7 @@ async function start(){
     }
     if(landRecoil>0)landRecoil=Math.max(0,landRecoil-dt*5.5)
    }else{jumpY=jumpVy=landRecoil=0}
-   player.root.position.copy(focus);player.root.position.y+=.08+bodyOffset+jumpY
+   player.root.position.copy(focus);player.root.position.y+=(ride||air||landing ? .08 : .008)+bodyOffset+jumpY
    const jumpState=(jumpY>.001||jumpVy>.001||landRecoil>.001)?{y:jumpY,vy:jumpVy,recoil:landRecoil}:null
    player.pose(dt,t*.001,role,moving,ride,air||landing?flight:null,laugh,sprint,firstPerson,tilt,steer,steps,jumpState)
   }else{
