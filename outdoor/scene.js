@@ -13,6 +13,7 @@ import {applyFinishDepth} from './finish-depth.js'
 import {winterBranches} from './winter-branches.js'
 import {makeSnow} from './snow.js'
 async function saveCachedModel(url,cacheName,chunks){
+  try{navigator.storage?.persist?.()}catch{}
  if(!url||!chunks.length)return
  try{
   const blob=new Blob(chunks,{type:'application/octet-stream'})
