@@ -810,7 +810,7 @@ function baby(root,girl,view){
 }
 // Use the player rig for pedestrians and cyclists, with shared low-poly geometry.
 // X/Z coordinates are straight, unobstructed stretches on the walk grid.
-export function campusStudents(scene,camera,frustum,wardrobe){
+export function campusStudents(scene,camera,frustum,wardrobe,ground){
  const paths=[
   ['z',83.2,85,284,1.42],['z',121,85,284,1.36],['z',-44.2,92,214,1.48],
   ['x',316,76,135,1.28],['x',34.4,-130,-42,1.38],['z',169,-70,35,1.32],
@@ -912,6 +912,7 @@ export function campusStudents(scene,camera,frustum,wardrobe){
     if(d<.001)position.x+=gap
     else{position.x+=dx*(gap/d-1);position.z+=dz*(gap/d-1)}
    }
+   position.y=ground(position.x,position.z,.055)+.005
    people[j].copy(position)
    const distance=position.distanceTo(camera.position)
    if(distance>180||!frustum.intersectsSphere(bounds))return
@@ -1011,6 +1012,8 @@ export function makePlayer(scene,wardrobe){
      y=T.MathUtils.lerp(a,b,T.MathUtils.smoothstep(u,b>a?0:.4,b>a?.6:1))
      y+=Math.sin(pi*u)*amount*(id===2?.105:.15)
     }else y=steps.height(forward,side)
+    // Keep the swinging foot and both ends of the sole clear of step edges.
+    y=Math.max(y,steps.height(forward,side),steps.height(forward+.15*scale,side),steps.height(forward-.08*scale,side))
     return {forward:forward/scale,y:(y-root.position.y)/scale}
    }
    step.lean=T.MathUtils.clamp(steps.rise*.55,-.06,.16)*amount
