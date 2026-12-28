@@ -3,13 +3,13 @@ import * as T from 'three'
 // One overhead depth pass records the highest covered surface at each location.
 // Use the campus plan's X/Z bounds, with north at the top of the texture.
 function shelterMap(renderer,buildings){
- const width=1120,height=1100
+ const width=1120,height=1360
  const target=new T.WebGLRenderTarget(width,height,{
   depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType)
  })
  const roofs=new T.Scene(),material=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
- const overhead=new T.OrthographicCamera(-280,280,275,-275,.1,100.1)
- overhead.position.set(0,100.1,105)
+ const overhead=new T.OrthographicCamera(-280,280,340,-340,.1,100.1)
+ overhead.position.set(0,100.1,40)
  overhead.rotation.x=-Math.PI/2
  for(const mesh of buildings){
   if(mesh.geometry.boundingBox.max.y>1.5)roofs.add(new T.Mesh(mesh.geometry,material))
@@ -49,7 +49,7 @@ export function makeSnow(renderer,buildings,time,evening){
     p.y-=time*(0.85+0.85*size)+0.08*sin(flutter*1.8);
     vec3 delta=mod(p-cameraPosition+26.0,52.0)-26.0;
     vec3 world=cameraPosition+delta;
-    vec2 uv=vec2(world.x+280.0,380.0-world.z)/vec2(560.0,550.0);
+    vec2 uv=vec2(world.x+280.0,380.0-world.z)/vec2(560.0,680.0);
     float floorY=0.0;
     if(all(greaterThanEqual(uv,vec2(0.0)))&&all(lessThanEqual(uv,vec2(1.0)))){
      floorY=100.0*(1.0-texture2D(roofs,uv).x);

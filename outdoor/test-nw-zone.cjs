@@ -1,7 +1,12 @@
 const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'),assert=require('node:assert')
 ;(async()=>{
  const dir='../build/outdoor/'
+ const roads=process.argv.includes('--roads')
  const pond=process.argv.includes("--pond")
+ const green=process.argv.includes('--green')
+ const u01=process.argv.includes('--u01')
+ const gable=process.argv.includes('--gable')
+ const city=process.argv.includes('--city')
  const venues=process.argv.includes('--venues')
  const rooms=process.argv.includes('--rooms')
  const grove=process.argv.includes('--grove')
@@ -10,10 +15,54 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
  const admin=process.argv.includes('--admin')
  const west=process.argv.includes('--west')
  const teach4=process.argv.includes('--teach4')
- const shotDir=path.join(dir,venues?'qa-venues':pond?'qa-pond':rooms?'qa-rooms':grove?'qa-grove':tower?'qa-tower':courts?'qa-courts':teach4?'qa-teach4':west?'qa-west':admin?'qa-admin':'qa-nw')
+ const shotDir=path.join(dir,green?'qa-green':u01?'qa-u01':gable?'qa-gable':city?'qa-city':roads?'qa-roads':venues?'qa-venues':pond?'qa-pond':rooms?'qa-rooms':grove?'qa-grove':tower?'qa-tower':courts?'qa-courts':teach4?'qa-teach4':west?'qa-west':admin?'qa-admin':'qa-nw')
  fs.mkdirSync(shotDir,{recursive:true})
  const src=fs.readFileSync('main.js','utf8').replace('function move(dx,dz){',`
+ window.nwRoadSamples=()=>{
+  const surfaces=[]
+  scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.material.name)surfaces.push(o)})
+  const gableOffsets=z=>{
+   const depth=(dz,y)=>new T.Raycaster(new T.Vector3(-33,y,z+dz),new T.Vector3(1,0,0),0,6)
+    .intersectObjects(surfaces,false)[0]?.distance
+   const across=new T.Raycaster(new T.Vector3(-23.3,4.8,z-.55),new T.Vector3(0,0,1),0,.30)
+   return [depth(3.4,8.1)-depth(-1.65,8.1),depth(3.1,10.06)-depth(-.7,10.06),
+    depth(-.4,9.68)-depth(-1.65,9.68),across.intersectObjects(surfaces,false).length]
+  }
+  const sample=(x,z,side=false,y=null)=>{
+   const ray=new T.Raycaster(new T.Vector3(x,y??(side?1.65:.25),z),new T.Vector3(+side,side?0:-1,0),0,side?2:.3)
+   return ray.intersectObjects(surfaces,false)[0]?.object.material.name??null
+  }
+  return {
+   gableOffsets:[114,159,202.5,246].map(gableOffsets),
+   east:sample(224,40),culvert:sample(-44.5,32.12),fork:sample(-175,190.92),
+   plaza:sample(-29,86),bridge:sample(-31.6,255),gate:sample(134,306),parking:sample(143.5,306),parkingSouth:sample(143.5,309.5),southWestTri:sample(77.5,293.4),
+   canopy:sample(63,97.6,false,3.75),outside:sample(63,94.6,false,3.75),
+   northJoin:[138,143,148].map(x=>[96.2,96.4,96.6,96.9,97.1].map(z=>sample(x,z))),
+   plaza1Seam:sample(62.5,94.6),plaza2Seam:sample(143.0,96.6),eastBrickSouth:sample(80.0,253.0),
+   opening:sample(64,160,true),door:sample(64,157,true),upperOpening:sample(64,160,true,5.0),upperDoor:sample(64,157,true,5.0)
+  }
+ }
+ window.nwFinishes=()=>{
+  const keys={}
+  scene.traverse(o=>{
+   if(o.isMesh&&/^(铺装|庭院风化水泥|校道侧石|校道白标线|路中黄线|北广场沥青道|西侧水泥路|东侧混凝土大道)/.test(o.material.name))keys[o.material.name]=o.material.customProgramCacheKey()
+  })
+  return keys
+ }
  window.nwRooms=()=>{
+  const facade=new Set()
+  scene.traverse(o=>{
+   if(o.isMesh&&/^TEACH_W/.test(o.userData.id))facade.add(o.material.customProgramCacheKey())
+   if(o.name==='campus-foliage'){
+    const points=o.geometry.attributes.position
+    for(let i=0;i<points.count;i++){
+     const x=points.getX(i),z=points.getZ(i)
+     if(x>31&&x<52&&z>158&&z<161.05)throw Error('Canopy clipping 105/106 gallery')
+    }
+   }
+  })
+  for(const key of ['teaching-brick','teaching-glass','教室内墙','tile60'])if(!facade.has(key))throw Error('Missing finish '+key)
+
   const desks=[]
   scene.traverse(o=>{
    if(o.name!=='student-desks')return
@@ -27,6 +76,9 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
     if(!rows.has(x))rows.set(x,[])
     rows.get(x).push([z,w])
    }
+   if(Math.abs(x1-x0-11.52)>.001)throw Error('incorrect classroom length')
+   const xs=[...rows.keys()].sort((a,b)=>a-b)
+   if(xs.some((x,i)=>Math.abs(x-x0-2.33-i*.92)>.001))throw Error('incorrect row spacing')
    return [id,f,n,Array.from(rows,([x,row])=>{
     const counts=[1]
     row.sort((a,b)=>a[0]-b[0])
@@ -41,6 +93,13 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
     return counts
    })]
   })
+ }
+ window.nwForward=()=>{
+  window.nwShot(100,55,134,100,-10,-220)
+  keys.KeyW=true
+  update(.05,performance.now())
+  keys.KeyW=false
+  return camera.position.z
  }
  window.nwPlace=(x,z,y=0)=>{
   visit('B_N',true,[x,z],false)
@@ -60,6 +119,17 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
   camera.rotation.set(-tilt,yaw,0,'YXZ');
   camera.position.copy(focus).add(new V(0,0,dist).applyQuaternion(camera.quaternion));
   draw(clock,false,0.016,null);
+ }
+ window.nwGreen=()=>{
+  const sprays=scene.children.filter(o=>o.name==='leaf-sprays')
+  const grass=scene.children.filter(o=>o.name==='grass-tufts')
+  const canopy=scene.getObjectByName('campus-foliage')
+  const full=canopy.geometry.index.count
+  setSeason('winter')
+  const bare=canopy.geometry.index.count
+  const frozen=!grass[0].material.visible
+  setSeason('spring')
+  return [sprays.some(o=>o.visible),grass.length>0,bare<full,frozen,grass[0].material.visible,full===canopy.geometry.index.count]
  }
  window.nwRedraw=()=>draw(clock,walking,0.016,walking?focus:null);
  function move(dx,dz){`)
@@ -98,7 +168,51 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    console.log('SHOT:',name)
   }
 
-  if(pond){
+  if(roads){
+   await snap('east.png',[194,42,32,235,0,34,52])
+   await snap('drain.png',[-40,10,31,-45,0,32,67])
+   await snap('fork.png',[-170,26,177,-173,0,191,60])
+   await snap('join.png',[-30,9,99,-30,0,85,60])
+   await snap('apron.png',[-24,9,258,-34,0,252,70])
+   await snap('gate2.png',[133,19,303,133,0,303.01,49])
+   await snap('endwall.png',[62,2,162,65.2,1.5,157,83])
+   const rs=await p.evaluate(()=>window.nwRoadSamples())
+   for(const [k,exp] of Object.entries({east:'铺装',culvert:'西侧水泥路',fork:'铺装',plaza:'西侧水泥路',bridge:'楼间沥青道路',gate:'铺装',parking:'铺装',parkingSouth:'铺装',southWestTri:'铺装',opening:null,door:'采光透玻',upperOpening:null,upperDoor:'采光透玻'}))
+    assert.strictEqual(rs[k],exp,`roadSample ${k}: got ${rs[k]}, want ${exp}`)
+   for(const strip of rs.northJoin)
+    assert.deepStrictEqual(strip,['广场浅灰石','广场浅灰石','广场深灰嵌边','广场深灰嵌边','铺装'])
+   assert(rs.canopy && !rs.outside,JSON.stringify(rs))
+   const lobby=await walkSeg('North hall',[62.5,108,3.6],[[62.5,100.5]])
+   assert(Math.abs(lobby[2]-3.6)<.05)
+   const exit=await walkSeg('North portico',[62.1,102,.30],[[62.1,97],[62.1,94.5],[62.1,90.5]])
+   assert(exit[2]<.10)
+   await snap('north_join.png',[143,14,96,143,0,96.01,52])
+   await snap('recess.png',[54,9,71,64,9,98,55])
+   await snap('pipes.png',[75,9,126,72,9,141,64])
+   await snap('tiles.png',[79.5,1.65,244,79.5,0,242,68])
+   assert(/广场/.test(rs.plaza1Seam||''),`plaza1Seam got ${rs.plaza1Seam}`)
+   assert(/广场/.test(rs.plaza2Seam||''),`plaza2Seam got ${rs.plaza2Seam}`)
+   assert(/^东侧红砖步道/.test(rs.eastBrickSouth||''),`eastBrickSouth got ${rs.eastBrickSouth}`)
+   await snap('fig5_road_tri.png',[76.5,4.2,299.5,77.8,0.1,291.8,56])
+   await snap('fig7_plaza_seam.png',[71.0,6.8,91.0,62.5,0.2,94.8,60])
+   await snap('fig8_east_brick_end.png',[79.5,4.2,258.5,79.5,0.3,249.5,60])
+   await walkSeg('Office corner',[63,160,.3],[[66.5,160]])
+   await walkSeg('Track bend',[-173,188,0],[[-173,194]])
+   await walkSeg('Canal crossing',[-51,35.8,0],[[-42,35.8]])
+   await walkSeg('South gate apron',[134,305,0],[[143.5,305]])
+   const finishes=await p.evaluate(()=>window.nwFinishes())
+   for(const n of ['铺装','庭院风化水泥','北广场沥青道','西侧水泥路','东侧混凝土大道'])assert.equal(finishes[n],'campus-cement',n)
+   for(const [n,k] of Object.entries(finishes))assert.equal(k,/线/.test(n)?'road-paint':n==='校道侧石'?'road-curb':'campus-cement',n)
+   assert.equal(finishes['校道白标线'],'road-paint')
+   assert.equal(finishes['校道侧石'],'road-curb')
+   await snap('gate.png',[99,21,313,99,0,289,54])
+   await snap('lake.png',[-113,29,-55,-92,0,-48,53])
+   await snap('walk.png',[-92.5,1.65,-47.5,-85,0,-52,72])
+   await snap('lane.png',[-22,2.1,256,-12,-2,256,68])
+   await snap('stripe.png',[42,3.2,42,50,0,41.8,66])
+   await walkSeg('Lake drive',[-92.5,-47.5,0],[[-78,-56.5],[-55,-69],[-47,-67],[-37,-59]])
+   await walkSeg('Teaching lane',[-20,256,0],[[82,256]])
+  }else if(pond){
    await snap('aerial.png',[-113,50,-62,-65,0,-48,47])
    await snap('gate.png',[-93.6,1.8,-58,-100,1.9,-77,47])
    await snap('shore.png',[-95,2.1,-44,-68,4,-34,70])
@@ -108,7 +222,57 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    const middle=await walkSeg('North bridge',[-66.3,-53,0],[[-65,-41.5]])
    assert(Math.abs(middle[2]-.55)<.05)
    await walkSeg('Gym bank',middle,[[-63.7,-30]])
+  }else if(green){
+   await snap('hall.png',[184,1.7,298,179,1.6,289,65])
+   await snap('yard.png',[-20,1.7,122,9,2.3,121,63])
+   await snap('air.png',[-56,33,154,-12,0,120,53])
+   await snap('near.png',[182,1.62,294,179.55,1.08,291,60])
+   await snap('bank.png',[-40,2,128,-36,1.3,109,65])
+   assert.deepEqual(await p.evaluate(()=>window.nwGreen()),Array(6).fill(true))
+   await snap('woods.png',[-80,1.66,290,-84,1.3,298,77])
+  }else if(u01){
+   await snap('corner.png',[192,1.75,304,203,5.9,294,69])
+   await snap('front.png',[210,1.8,311,210,6.6,296,69])
+   await snap('inside.png',[210,1.62,289,204,1.65,294,72])
+   await snap('side.png',[194,1.6,293,201,2,293,65])
+   const x=await p.evaluate(()=>{
+    window.nwPlace(198,293,.1)
+    let pos
+    for(let i=0;i<20;i++)pos=window.nwStep(.2,0)
+    return pos[0]
+   })
+   assert(x>199.5&&x<200.5,'West curtain wall must stop pedestrians')
+   await walkSeg('Bike passage',[207.5,298,.1],[[207.5,291]])
+   await walkSeg('Garage',[215,298,.1],[[215,291]])
+  }else if(gable){
+   await snap('angle.png',[-36,11,169,-29,15,160,56])
+   await snap('front.png',[-50,6,156,-30,12,156,60])
+   await snap('roof.png',[-42,37,166,-25,21,159,54])
+   await snap('landing.png',[-26.3,3.35,158.6,-30,3.35,158.6,78])
+   await snap('stairs.png',[-18.2,5.21,159.6,-28,4.3,159.5,77])
+   await snap('rail.png',[-14,5.1,160.2,-16.2,4.35,161.8,68])
+   await snap('corner.png',[-18.1,5.1,162.2,-19.42,4.99,163.8,64])
+   const measurements=await p.evaluate(()=>window.nwRoadSamples().gableOffsets)
+   for(const [i,z] of [114,159,202.5,246].entries()){
+    const offsets=measurements[i]
+    console.log(z,offsets)
+    assert(Math.abs(offsets[2])<.01,'Solid wall below raised landing window')
+    assert.strictEqual(offsets[3],0,'Open space above stair rails')
+    assert(offsets.slice(0,2).every(d=>d>1.5&&d<2),'West stair wall and glazing must project beyond the alcove')
+    const top=await walkSeg('West stairs',[-18.52,z-1.5,.5],[[-26.52,z-1.5],[-26.52,z+.7],[-19.02,z+.7]])
+    assert(Math.abs(top[2]-3.6)<.05)
+   }
+  }else if(city){
+   await snap('east.png',[125,71,40,332,20,40,51])
+   await snap('north.png',[-186,58,32,-183,11,-113,51])
+   await snap('west.png',[-87,64,131,-251,12,131,54])
+   await snap('corner.png',[-130,51,0,-204,10,-147,58])
+   await snap('northTop.png',[-190,190,-151,-190,0,-151.01,66])
+   await snap('eastTop.png',[360,230,60,360,0,60.01,69])
   }else if(venues){
+   assert(await p.evaluate(()=>window.nwForward())<133.9,'overhead W blocked at north target limit')
+   await walkSeg('Track culvert',[-42,64,0],[[-45.1,82]])
+   await walkSeg('NW junction',[-181,35.8,0],[[-145,35.8]])
    await snap('front.png',[2,14,58,3,6,14,63])
    await snap('west.png',[-35,3,-33,-25,5,1,78])
    await snap('lake.png',[-96,3,-57,-84,7,-22,70])
@@ -137,29 +301,52 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    for(const id of new Set(data.map(r=>r[0]))){
     for(let f=1;f<=6;f++)assert.equal(data.filter(r=>r[0]===id&&r[1]===f).map(r=>r[2]).sort().join(),'1,2,3,4,5,6')
    }
+   await snap('office-glass.png',[71,17.8,166,66,16.7,158,72])
+   await snap('link-floor.png',[71,1.7,176,60,1.4,176,78])
+   await snap('foyer.png',[63.2,1.94,159.5,54,1.65,157.8,85])
+   await snap('south-gallery.png',[51,1.88,159.5,36,1.25,159.75,76])
+   await walkSeg('106 to 105 gallery',[51,159.55,.3],[[42,159.72],[33,159.85]])
    await snap('corridor.png',[8.0,8.85,115.65,2.4,8.7,113.3,70])
-   await snap('inside.png',[-1.8,9.05,107.9,6.8,8.45,107.9,77])
-   await snap('overview.png',[6.5,9.65,112.1,-1.8,7.96,107.8,78])
-   await snap('west-stair.png',[-14.15,5.3,158.6,-20.1,3.95,158.6,82])
-   await snap('canal.png',[-34,14,164,-34,0,133,66])
+   await snap('inside.png',[-3.8,9.05,107.9,6.1,8.45,107.9,77])
+   await snap('overview.png',[5.9,9.65,112.1,-1.8,7.96,107.8,78])
+   await snap('lectern.png',[5.42,9.27,156.3,5.77,8.22,152.6,69])
+   await snap('fig4_door_close.png',[3.8,8.85,161.2,5.3,8.55,158.2,58])
+   await snap('fig4_open_door.png',[15.6,8.85,160.8,17.0,8.55,158.2,58])
+   await snap('fig6_w2_2f_office.png',[61.5,5.3,162.5,65.2,4.9,156.5,70])
+   await snap('fig8_w2_2f_seam.png',[58.2,5.3,164.8,59.7,3.7,158.8,64])
+   await snap('fig6_w2_roof.png',[47.0,26.0,170.0,61.0,22.0,156.0,56])
+   await snap('west_stair_2f.png',[-17.4,5.2,162.8,-25.5,5.0,162.2,82])
+   await snap('west_corner_2f.png',[-19.2,5.2,162.8,-17.8,5.0,156.2,78])
+   await snap('west_north_win_2f.png',[-18.5,5.2,155.0,-18.5,5.1,144.0,72])
+   await snap('women_wc_win.png',[-24.2,5.2,148.0,-29.9,5.3,148.0,72])
+   await snap('stair-entry.png',[54.9,5.4,162,57.3,5,155,77])
+   const behind=await walkSeg('302 blackboard side',[6.43,155.5,7.38],[[6.43,150.2],[5.45,150.2]])
+   assert(Math.abs(behind[2]-7.38)<.01&&Math.abs(behind[1]-150.2)<.01)
+   const offPod=await walkSeg('302 step off podium N',[5.45,150.2,7.38],[[5.45,149.0]])
+   assert(Math.abs(offPod[2]-7.2)<.01,`Expected floor y=7.2 north of 75% podium, got ${offPod[2]}`)
+   await walkSeg('302 first row side',[4.82,155.5,7.2],[[4.82,149],[4.82,151.32],[-3,151.32]])
+   await snap('west-stair.png',[-18.17,5.3,158.6,-24.12,3.95,158.6,82])
+   await snap('canal.png',[-34.41,14,164,-34.41,0,133,66])
    await snap('east_wing_enclosed_fig2.png',[66.0,14.5,178.0,66.0,10.5,158.0,56])
-   await snap('west_walkway_restored_fig3.png',[-29.5,14.0,226.0,-31.0,2.0,165.0,62])
+   await snap('west_walkway_restored_fig3.png',[-32.2,3.2,218,-32.2,1.2,205,66])
+   await snap('west_lane.png',[-32.2,2,194,-32.2,1.4,173,72])
    await snap('west_gable_fig4.png',[-46.0,14.0,186.0,-19.5,12.5,156.0,64])
-   await walkSeg('West N-S walkway',[-28.2,254.0,0],[[-28.2,96.0]])
-   await walkSeg('Canal',[-34,101,0],[...[133,175,215].flatMap(z=>[[-34,z-4],[-32,z-3],[-32,z+3],[-34,z+4]]),[-34,249]])
-   await snap('east-stair.png',[49.4,5.32,156.5,49.4,4.75,149,73])
-   await snap('east.png',[53.2,5.2,115.2,57.8,5.0,111.5,76])
+   await walkSeg('West N-S walkway',[-31.6,254.0,0],[[-31.6,96.0]])
+   await walkSeg('Canal side of widened lane',[-33.55,96,0],[[-33.55,254]])
+   for(const z of [133,175,215])await walkSeg('Canal bridge '+z,[-32.2,z,0],[[-40.5,z],[-32.2,z]])
+   await snap('east-stair.png',[56.9,5.32,156.5,56.9,4.75,149,73])
+   await snap('east.png',[60.7,5.2,115.2,65.3,5.0,111.5,76])
    await snap('outside.png',[14,38,131,14,8,105,69])
    for(const z of [114,159,202.5,246]){
-    await walkSeg('Classroom '+z,[5.95,z+1.2,3.6],[[5.95,z-2],[5.95,z-4.2],[-1.15,z-4.2],[-1.15,z+1.2]])
-    await walkSeg('Sixth room '+z,[44.35,z+1.0,3.6],[[44.35,z-2],[44.35,z-4.53],[37.25,z-4.53],[37.25,z+1.0]])
-    const top=await walkSeg('West stairs',[-14.5,z-1.5,.5],[[-22.5,z-1.5],[-22.5,z+.7],[-15.0,z+.7]])
+    await walkSeg('Classroom '+z,[5.52,z+1.2,3.6],[[5.52,z-2],[5.52,z-4.2],[-3.0,z-4.2],[-3.0,z+1.2]])
+    await walkSeg('Sixth room '+z,[51.6,z+1.0,3.6],[[51.6,z-2],[51.6,z-4.53],[43.08,z-4.53],[43.08,z+1.0]])
+    const top=await walkSeg('West stairs',[-18.52,z-1.5,.5],[[-26.52,z-1.5],[-26.52,z+.7],[-19.02,z+.7]])
     assert(Math.abs(top[2]-3.6)<.05)
-    const upper=await walkSeg('East stairs',[48,z-4,.30],[[48,z-10.5],[50.5,z-10.5],[50.5,z-4]])
+    const upper=await walkSeg('East stairs',[55.5,z-4,.30],[[55.5,z-10.5],[58,z-10.5],[58,z-4]])
     assert(Math.abs(upper[2]-3.6)<.05)
    }
-   for(const x of [0.85,3.95,39.25,42.35]){
-    const z=114-(x+12.5)*1.5/86.5
+   for(const x of [-.6,3.12,45.48,49.2]){
+    const z=114-((x+1.62)/1.2+12.5)*1.5/86.5
     await p.evaluate(([x,z])=>window.nwPlace(x,z+1.55,3.6),[x,z])
     const stop=await p.evaluate(()=>window.nwStep(0,-2))
     assert(stop[1]>=z+.53,'window penetration')
@@ -205,24 +392,26 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    await snap('passage.png',[-14.2,2,160,-15.7,1.97,153,76])
    await snap('wash.png',[-15.35,1.92,150.20,-19.2,1.72,150.20,96])
    await snap('corridor_fig6.png',[-15.15,1.85,159.40,-15.25,1.75,149.00,82])
-   await snap('stalls.png',[-19.25,1.88,153.20,-25.6,1.45,154.05,76])
-   await snap('stalls_full.png',[-25.45,1.85,152.10,-18.8,1.30,154.05,90])
-   await snap('stalls_trench.png',[-18.92,1.92,153.20,-19.08,0.72,155.55,76])
-   await snap('stalls_open_doors.png',[-19.2,1.95,152.60,-25.2,1.25,155.10,84])
-   await snap('stalls_west_elbow.png',[-24.75,2.05,154.65,-25.7,0.78,155.70,84])
-   await snap('stall_inside.png',[-21.88,2.25,154.85,-21.88,0.75,155.43,86])
-   await snap('women_upper.png',[-19.25,5.28,147.20,-25.6,4.85,146.35,76])
-   await snap('w1_stalls.png',[-19.25,1.88,108.20,-25.6,1.45,109.05,76])
+   await snap('stalls.png',[-23.27,1.88,153.20,-29.62,1.45,153.20,76])
+   await snap('stalls_full.png',[-29.47,1.85,154.30,-22.82,1.30,152.35,90])
+   await snap('stalls_trench.png',[-22.94,1.92,153.20,-23.10,0.72,150.85,76])
+   await snap('stalls_open_doors.png',[-23.22,1.95,153.80,-29.22,1.25,151.30,84])
+   await snap('stalls_west_elbow.png',[-28.77,2.05,151.75,-29.72,0.78,150.70,84])
+   await snap('stall_inside.png',[-27.82,2.25,151.55,-27.82,0.75,150.97,86])
+   await snap('women_upper.png',[-23.27,5.28,147.20,-29.62,4.85,146.35,76])
+   await snap('w1_stalls.png',[-23.27,1.88,108.20,-29.62,1.45,108.20,76])
    await snap('north.png',[-10.0,2,125,-18.5,8,144,74])
    await snap('west.png',[-51.0,6,154,-25.5,11.2,154,66])
-   const stallEnd=await walkSeg('Washroom open stall step-up',[-23.8,152.35,.50],[[-23.8,154.35],[-23.8,154.95]])
+   const leftEnd=await walkSeg('Male WC entrance to left urinal',[-21.12,153.18,.50],[[-27.82,153.18],[-27.82,154.95]])
+   assert(Math.abs(leftEnd[2]-.5)<.04,'Expected flat floor by urinal')
+   const stallEnd=await walkSeg('Male WC right stall step-up',leftEnd,[[-27.82,152.05],[-27.82,151.45]])
    assert(stallEnd[2]>.85,`Expected step-up into open stall y>0.85, got ${stallEnd[2]}`)
    const balEnd=await walkSeg('West hall to south balcony passage',[-14.5,160.3,.50],[[-10.0,160.3]])
    assert(Math.abs(balEnd[2]-.30)<.04,`Expected 1F south balcony y=0.30, got ${balEnd[2]}`)
    for(const z of [114,159,202.5,246]){
     await walkSeg('Through',[-14.5,z+8,0],[[-14.5,z-18]])
     for(const dir of [-1,1]){
-     const c=z-8.8,t=c+dir*2.98,aisle=c+dir*2.15
+     const c=z-8.8,t=c+dir*2.98,aisle=t+0.83
      await walkSeg('Washroom',[-14.5,c,.5],[[-17.1,c],[-17.1,t],[-19.4,t],[-19.4,aisle],[-24.8,aisle],[-19.4,aisle],[-19.4,t],[-17.1,t],[-17.1,c],[-14.5,c]])
     }
     const top=await walkSeg('Stair',[-14.5,z-1.5,.5],[[-22.5,z-1.5],[-22.5,z+.7],[-15.0,z+.7]])
@@ -259,7 +448,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    const t4Top=await walkSeg('T4 stair to 2F',[48.0,241.0,.30],[[48.0,236.0],[50.5,236.0],[50.5,241.5]])
    assert(Math.abs(t4Top[2]-3.6)<.06,'T4 2F landing height')
    await walkSeg('T4 2F slit lobby & balcony',t4Top,[[52.0,249.8],[52.0,246.5],[44.0,246.5]])
-   await walkSeg('TEACH_W1 2F north hall',[55.0,108.0,3.6],[[55.0,97.5]])
+   await walkSeg('TEACH_W1 2F north hall',[62.5,108.0,3.6],[[62.5,100.5]])
    const t2Top=await walkSeg('TEACH_W2 stair to 2F',[48.0,154.0,.30],[[48.0,148.2],[50.5,148.2],[50.5,154.5]])
    assert(Math.abs(t2Top[2]-3.6)<.06,'T2 2F landing height')
    await walkSeg('TEACH_W2 2F passage to CONN_W1',t2Top,[[50.5,156.2],[55.0,156.2],[55.0,138.0]])
@@ -298,7 +487,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    await snap('east_monument_fig8.png',[78.0,1.75,174.2,72.2,1.15,172.8,72])
    await snap('east_road_pillars_fig911.png',[84.5,2.0,206.0,86.0,2.2,165.0,66])
    await snap('east_pillar_closeup_fig11.png',[85.5,2.0,188.2,90.35,2.2,188.2,66])
-   const t1Exit=await walkSeg('TEACH_W1 1F corridor out hollow north portico -> North Plaza',[54.6,102.0,.30],[[54.6,94.5],[54.6,90.5]])
+   const t1Exit=await walkSeg('TEACH_W1 1F corridor out hollow north portico -> North Plaza',[62.1,102.0,.30],[[62.1,94.5],[62.1,90.5]])
    assert(t1Exit[2]<.10,`Expected North Plaza y<0.10 outside W1 portico, got ${t1Exit[2]}`)
    const eastSw=await walkSeg('East road raised sidewalk S->N',[88.8,208.0,.14],[[88.8,182.0]])
    assert(eastSw[2]>=.12,`Expected raised east sidewalk y>=0.12, got ${eastSw[2]}`)
@@ -343,6 +532,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
   await walkSeg('North Concrete Plaza -> U02 gate',[-134.0,-34.0,0.05],[[-114.0,-56.0],[-100.0,-77.0]])
   // 2. TENNIS SE open pedestrian gate
   await walkSeg('TENNIS SE gate S->N',[-153.5,-97.5,0.05],[[-153.5,-106.0],[-158.0,-112.0]])
+  await walkSeg('YOUTH west setback',[-225,-19,0],[[-225,-15.5]])
   // 3. YOUTH south park & entrance apron
   await walkSeg('YOUTH south park W->E',[-198.0,18.0,0.05],[[-182.5,14.0],[-159.0,12.0]])
 
@@ -351,6 +541,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
   assert(await p.evaluate(()=>window.nwStep(0,0)[2])>.6,'south landing height')
 
   // Northwest overview and detail views
+  await snap('nw_youth_court.png',[-193,11,-52,-193,8,-18,54])
   await snap('nw_youth_aerial.png',[-151,39,85,-193,8,2,32])
   await snap('nw_youth_lane.png',[-167,49,60,-168,2,4,56])
   await snap('nw_youth_park.png',[-198,2,26,-192,3,10,78])
@@ -364,6 +555,6 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
 
   }
   assert.deepEqual(errors,[])
-  console.log(venues?'VENUES PASSED':pond?'NORTH LAKE PASSED':rooms?'ROOMS PASSED':grove?'GROVE PASSED':tower?'TOWER PASSED':courts?'COURTS PASSED':teach4?'TEACH4 PASSED':west?'WEST PASSED':admin?'ADMIN PASSED':'ALL NW ZONE TESTS PASSED')
+  console.log(green?'GREEN PASSED':gable?'GABLE PASSED':city?'CITY PASSED':roads?'ROADS PASSED':venues?'VENUES PASSED':pond?'NORTH LAKE PASSED':rooms?'ROOMS PASSED':grove?'GROVE PASSED':tower?'TOWER PASSED':courts?'COURTS PASSED':teach4?'TEACH4 PASSED':west?'WEST PASSED':admin?'ADMIN PASSED':'ALL NW ZONE TESTS PASSED')
  }finally{await browser.close()}
 })()

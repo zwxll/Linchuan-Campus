@@ -186,6 +186,7 @@ function encodeGLB(glbBuffer) {
         if (/^西岸临水栏[杆柱]/.test(nodeName) || (id === 'GATE' && /临水栏[杆柱]|侧装饰窗|东侧窗框|校名墙| · 压顶$/.test(nodeName))) continue
         let gltfMat = gltf.materials[prim.material]
         if (id === 'GATE' && nodeName.endsWith('门前广场')) gltfMat = {...gltfMat, name:'南门沥青道路'}
+        if (id === 'B_N' && nodeName.includes('北场白线')) gltfMat = {...gltfMat, name:'北场白线'}
         if (nodeName === 'GATE 江西省临川第一中学') gltfMat = {...gltfMat, name:'南门题金'}
         if (hallBase) gltfMat = {...gltfMat, name:'若士楼地砖', pbrMetallicRoughness:{baseColorFactor:[.49,.47,.44,1]}}
         const matName = gltfMat?.name || ''

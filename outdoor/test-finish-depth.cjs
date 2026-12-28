@@ -70,3 +70,4 @@ const {outputFiles}=require('esbuild').buildSync({
   for(const [front,back,count] of results)assert.equal(count,0,front+' / '+back)
  }finally{await browser.close()}
 })()
+

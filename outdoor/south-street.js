@@ -112,12 +112,21 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
  }
  for(const side of [-1,1]){
   const center=105+side*46
+  const annexX=105+side*7.75,sideX=105+side*5.12
+  const towerW=76.5,towerCenter=105+side*48.75,bayW=towerW/5
   solid(center,2.29,371.5,82,4.52,15,0x554c45)
   solid(center,4.56,371.5,82.4,.3,15.8,0xb89b82)
-  solid(center,18.21,372,82,27,14,brick)
-  solid(center,34.71,372,82,6,14,ivory)
-  solid(center,37.8,372,82.2,.18,14.25,grey)
-  for(const z of [365.1,378.9])solid(center,38.2,z,82,.64,.16,ivory)
+  solid(annexX,4.74,371.5,5.4,.08,14.8,0x76746f)
+  solid(annexX,4.94,364.15,5.5,.46,.24,0xc2bcb0)
+  solid(annexX,5.20,364.15,5.6,.08,.32,grey)
+  solid(annexX,4.94,378.85,5.5,.46,.24,0xc2bcb0)
+  solid(annexX,5.20,378.85,5.6,.08,.32,grey)
+  solid(sideX,4.94,371.5,.24,.46,14.9,0xc2bcb0)
+  solid(sideX,5.20,371.5,.32,.08,15.0,grey)
+  solid(towerCenter,18.21,372,towerW,27,14,brick)
+  solid(towerCenter,34.71,372,towerW,6,14,ivory)
+  solid(towerCenter,37.8,372,towerW+.2,.18,14.25,grey)
+  for(const z of [365.1,378.9])solid(towerCenter,38.2,z,towerW,.64,.16,ivory)
   for(let j=0;j<15;j++){
    const x=105+side*(5+(j+.5)*82/15),id=j+(side<0?15:0)
    box(x,3.59,363.72,5.43,1.48,.68,dark,id)
@@ -126,13 +135,13 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
    box(x,2.82,363.44,5.42,.1,.86,dark)
   }
   for(let j=0;j<5;j++){
-   const x=center+(j-2)*16.4
+   const x=towerCenter+(j-2)*bayW
    solid(x,21.22,364.65,4.35,33.02,.75,ivory)
    solid(x,39.05,373.5,4.3,2.3,4,0xd3cec2)
    solid(x,40.28,373.5,4.6,.18,4.3,grey)
    for(const s of [-1,1]){
     box(x+s*2.08,22.2,364.17,.23,35,.35,ivory)
-    box(x+s*5.15,21.2,364.9,.115,33,.14,0xe6ccae)
+    box(x+s*4.85,21.2,364.9,.115,33,.14,0xe6ccae)
     box(x+s*1.36,39.21,364.2,.16,3,.2,ivory)
    }
    for(let k=0;k<5;k++)box(x,38.03+k*.33,364.22,4,.13,.17,grey)
@@ -141,24 +150,24 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
     box(x,y,364.21,3.9,2.54,.17,dark,40+(b*3+j*f)%8)
     box(x,y-1.32,364.11,4,.12,.3,ivory)
     if(f>0&&f<6&&b%3===1)box(x,y-.42,364.08,2.34,1.05,.08,grey,31)
-    if(f%2===0)box(x,y-1.45,364.965,16.4,.104,.09,ivory)
-    for(const [i,dx] of [-6.58,-3.64,3.64,6.58].entries()){
+    if(f%2===0)box(x,y-1.45,364.965,bayW,.104,.09,ivory)
+    for(const [i,dx] of [-6.20,-3.45,3.45,6.20].entries()){
      const n=b*7+i*3+(f*j)%5
      box(x+dx,y,364.94,1.72,1.44,.14,grey,32+n%8)
      if(n%5<3){
-      const u=x+dx+Math.sign(dx)*.48
+      const u=x+dx+Math.sign(dx)*.44
       box(u,y-1.07,364.73,.87,.51,.55,ivory,55)
       box(u,y-1.36,364.7,.97,.055,.64,dark)
      }
      box(x+dx,y,379.03,1.67,1.5,.08,dark,32+(n+3)%8)
     }
     box(x,y,379.1,3.9,2.5,.22,grey,40+b%8)
-    if(j<4)box(x+8.2,y,364.97,.79,2.74,.09,0x55382f)
+    if(j<4)box(x+bayW/2,y,364.97,.79,2.74,.09,0x55382f)
    }
   }
   for(const s of [-1,1]){
-   const x=center+s*41.03
-   solid(x,21.21,372,.14,33,3.4,ivory)
+   const x=towerCenter+s*(towerW/2+.03)
+   solid(x,21.21,372,.14,33,12.8,ivory)
    for(let f=0;f<11;f++)box(x+s*.09,6.21+f*3,372,.09,1.55,1.35,dark)
   }
  }
@@ -232,5 +241,52 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
  mesh.receiveShadow=true
  group.add(mesh)
  closeDetails.push({mesh,range:200})
+ // Municipal median traffic guardrail + double yellow centerline on 学成路 (z = 344.0).
+ {
+  const segs=[[-17,72],[84,120],[132,258]],cz=344.0,dum=new T.Object3D()
+  const steelMat=new T.MeshStandardMaterial({color:0xdde2e6,roughness:.38,metalness:.42})
+  const capMat=new T.MeshStandardMaterial({color:0xc2c9d0,roughness:.4,metalness:.48})
+  const baseMat=new T.MeshStandardMaterial({color:0x25282c,roughness:.9,metalness:.08})
+  const yellowMat=new T.MeshStandardMaterial({color:0xd4a93d,roughness:.85,metalness:0})
+  const steel=[],caps=[],flanges=[],pyramids=[],yellows=[]
+  const push=(arr,x,y,z,sx,sy,sz)=>arr.push([x,y,z,sx,sy,sz])
+  for(const [lo,hi] of segs){
+   const len=hi-lo,mid=.5*(lo+hi),n=Math.round(len/3),step=len/n
+   push(steel,mid,.96,cz,len,.044,.048)
+   push(steel,mid,.21,cz,len,.042,.044)
+   push(yellows,mid,-.020,cz-.14,len,.012,.09)
+   push(yellows,mid,-.020,cz+.14,len,.012,.09)
+   for(let i=0;i<=n;i++){
+    const x=lo+i*step
+    push(flanges,x,-.012,cz,.38,.036,.42)
+    push(pyramids,x,.075,cz,.92,1,1.06)
+    push(steel,x,.56,cz,.062,.96,.062)
+    push(caps,x,1.045,cz,.074,.026,.074)
+    if(i<n){
+     for(let k=1;k<=14;k++)push(steel,x+k/15*step,.585,cz,.022,.75,.026)
+    }
+   }
+  }
+  const addInst=(name,geo,m,list,cast=true)=>{
+   const im=new T.InstancedMesh(geo,m,list.length)
+   im.name=name
+   im.castShadow=cast
+   im.receiveShadow=true
+   list.forEach(([x,y,z,sx,sy,sz],i)=>{
+    dum.position.set(x,y,z);dum.scale.set(sx,sy,sz);dum.rotation.set(0,0,0)
+    dum.updateMatrix();im.setMatrixAt(i,dum.matrix)
+   })
+   im.instanceMatrix.needsUpdate=true
+   im.computeBoundingSphere()
+   group.add(im)
+  }
+  const unit=new T.BoxGeometry(1,1,1)
+  const pyr=new T.CylinderGeometry(.10,.25,.14,4).rotateY(Math.PI/4)
+  addInst('学成路 · 护栏杆件',unit,steelMat,steel,true)
+  addInst('学成路 · 护栏立柱顶盖',unit,capMat,caps,true)
+  addInst('学成路 · 护栏底座板',unit,baseMat,flanges,true)
+  addInst('学成路 · 护栏配重座',pyr,baseMat,pyramids,true)
+  addInst('学成路 · 双黄线',unit,yellowMat,yellows,false)
+ }
  return mat
 }

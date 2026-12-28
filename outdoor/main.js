@@ -29,6 +29,9 @@ const icons={
  bulb:'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.7.6 1 1.4 1 2.3h6c0-.9.3-1.7 1-2.3A7 7 0 0 0 12 2',
  ac:'M3 4h18v10H3zM3 10h18M7 17v2m5-2v4m5-4v2',
  fan:'M12 12a2 2 0 1 0 0 .01M12 10c0-3 1.5-6 4-6s2 3 0 6m-2 2c3 0 6 1.5 6 4s-3 2-6 0m-2-2c0 3-1.5 6-4 6s-2-3 0-6m2-2c-3 0-6-1.5-6-4s3-2 6 0',
+ teacher:'M3 4h18v12H11M14 12l4-4M2 21v-3a4 4 0 018 0v3M9 10a3 3 0 11-6 0 3 3 0 016 0',
+ peer:'M4 4h16v12H10l-6 5zM8 9h8m-8 3h5',
+ seat:'M5 3v17m0-8h14v8M5 8h8V3H5',
  curtain:'M3 4h18M5 4v16c3-1 4-4 4-8V4m10 0v16c-3-1-4-4-4-8V4',
  board:'M3 5h18v12H3zM12 5v12M8 21l4-4 4 4',
  screen:'M2 4h20v13H2zM8 21h8M12 17v4'}
@@ -70,8 +73,8 @@ async function start(){
      (x>=221.5&&x<=234.5&&z>=230&&z<296)||(x>=181&&x<=189&&z>=285&&z<296)||
      (x>=145&&x<=198&&z>=213.5&&z<222.5)||
      (x>184&&x<200.5&&z>266&&z<276.5))return 0
-  let u=Math.round((x+280)*2),v=Math.round((z+170)*2)
-  const q=u<0||v<0||u>=1120||v>=1100?255:grid[v*1120+u]
+  let u=Math.round((x+280)*2),v=Math.round((z+300)*2)
+  const q=u<0||v<0||u>=1120||v>=1360?255:grid[v*1120+u]
   return q===255?null:q/20
  }
  // Cast against the visible roof shape, not the rectangular flight exclusion zone.
@@ -95,6 +98,11 @@ async function start(){
    if(h===null)return
    const d=Math.abs(h-curY)
    if(d<=.72&&d<bestD){best=h;bestD=d}
+  }
+  if(x>=200.4&&x<=204.7&&z>=221.5&&z<230)return 0
+  if(x>198.3&&x<200.4&&z>=221.5&&z<229.8){
+   const run=z-221.5
+   return .09+.17*(run>=8?18:9*Math.floor(run/4)+Math.min(9,1+Math.floor(run%4/.3)))
   }
   // The walk mask stores only one elevation. Retain the upper foyer over the open garage.
   if(curY<.72&&((x>=145&&x<=199&&z>=222&&z<=268)||
@@ -146,6 +154,7 @@ async function start(){
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
  let steer=0
+ let seated=null,curtainDrag=null
  let firstPerson=false,followDistance=Infinity
  const eyePitch=.06
  let chase=4.85,role=0,ride=false,air=false,front=false,laugh=0,range=1,heading=0,landing=null
@@ -339,6 +348,11 @@ async function start(){
   releasePad()
  }
  function hints(){
+  if(seated){
+   $('actionHint').textContent='E 起身 · Alt 释放鼠标'
+   $('moveHint').textContent='移动鼠标环顾 · 点击老师或同桌对话'
+   return
+  }
   const actions=Array.from($('skills').children).filter(b=>!b.hidden)
   $('actionHint').textContent=walking?actions.map(b=>b.querySelector('kbd').textContent+' '+b.firstChild.textContent.trim()).join('   ·   '):''
   const move=ride?'W S 前后  ·  A D 转向':'W A S D 移动'
@@ -388,6 +402,9 @@ async function start(){
   if(role===i)return
   if(air)beginLanding()
   role=i;ride=false;laugh=0;jumpY=jumpVy=landRecoil=0;skills()
+ }
+ for(const id of ['ride','jump','viewMode','front','laugh','soar']){
+  $(id).addEventListener('click',e=>{if(seated){e.stopImmediatePropagation();toast('请先按 E 起身')}},true)
  }
  $('ride').onclick=()=>{if(role!==2&&!landing){ride=!ride;if(ride)jumpY=jumpVy=landRecoil=0;heading=yaw;steer=0;stepGoal=null;skills()}}
  $('jump').onclick=()=>{
@@ -462,6 +479,7 @@ async function start(){
   $('spot').textContent=byId[current][1];$('number').textContent=String(all.indexOf(byId[current])+1).padStart(2,'0')
  }
  function visit(id,foot=false,pt=null,smooth=true){
+  if(seated)stand302()
   if(foot)ensureWalkData()
   releasePad()
   eyeOffset=null;pendingYaw=pendingTilt=bodyOffset=0
@@ -482,6 +500,7 @@ async function start(){
    tilt=id==='ALL'?.79:id==='GATE'?.49:.61
    dist=({ALL:Math.max(648,594/camera.aspect),TRACK:246,GATE:113,GARDEN:44,LAKE:62,POND:59,TOWER:72,STATUE:49,FLAG:58,STAND:146,INFO:149,U02:62,EAST_GATE:84,B_N:146})[id]||124
    focus.set(id==='ALL'?17:x,id==='ALL'?2:/TEACH|INFO|DORM|ADMIN/.test(id)?8:3,id==='ALL'?154:z)
+   if(id==='EAST_GATE'){focus.set(239,1.6,35);yaw=-1.42;tilt=.32;dist=40}
    if(id==='TOWER'){focus.set(x,13.7,z);yaw=1.13;tilt=.17;dist=39}
    if(id==='GATE'){focus.set(101,7,306);yaw=.18;tilt=.24;dist=56}
    if(id==='U01'){focus.set(221.5,3.6,243);yaw=1.36;tilt=.1;dist=13}
@@ -515,7 +534,7 @@ async function start(){
   for(let i=0;i<n;i++)for(let [x,z] of [[dx/n,0],[0,dz/n]]){
    if(!x&&!z)continue
    if(air){
-    const u=clamp(focus.x+x,-273,273),v=clamp(focus.z+z,-163,373)
+    const u=clamp(focus.x+x,-273,273),v=clamp(focus.z+z,-293,373)
     const gMin=(surface(u,v)??0)+.15
     if(!hitsAir(u,focus.y,v)){focus.x=u;focus.z=v;moved=true;continue}
     for(const dy of [.22,.45,.72,1.0,-.22,-.45]){
@@ -563,9 +582,11 @@ async function start(){
   }
  }
  function panBy(dx,dz){
-  // A low orbit may start outside the map. Allow a gradual return, never snap back.
-  focus.x=clamp(focus.x+dx,Math.min(-320,focus.x),Math.max(320,focus.x))
-  focus.z=clamp(focus.z+dz,Math.min(-220,focus.z),Math.max(380,focus.z))
+  // Stop only once both the eye and the orbit target pass the same map edge.
+  const ox=eyeOffset?.x??dist*Math.cos(tilt)*Math.sin(yaw)
+  const oz=eyeOffset?.z??dist*Math.cos(tilt)*Math.cos(yaw)
+  focus.x=clamp(focus.x+dx,Math.min(-320,-320-ox,focus.x),Math.max(320,320-ox,focus.x))
+  focus.z=clamp(focus.z+dz,Math.min(-220,-220-oz,focus.z),Math.max(380,380-oz,focus.z))
  }
  // The ground walk mask cannot represent overhead stairs or multiple floors.
  const boom=new T.Raycaster(),hits=[]
@@ -610,7 +631,10 @@ async function start(){
   const fast=pressed('ShiftLeft')||keys.ShiftRight
   const forward=(+!!keys.KeyW)-(+!!keys.KeyS),right=(+!!keys.KeyD)-(+!!keys.KeyA)
   const up=tour?0:(+!!pressed('KeyE'))-(+!!pressed('KeyQ'))
-  if(walking){
+  if(seated){
+   yaw+=((+!!keys.ArrowLeft)-(+!!keys.ArrowRight))*dt*1.8
+   tilt=clamp(tilt+((+!!keys.ArrowDown)-(+!!keys.ArrowUp))*dt,-1.1,1.25)
+  }else if(walking){
    const speed=(air?(fast?30:15):ride?(fast?13:7.6):(fast?7.2:2.75))*dt
    const turnKeys=(+!!keys.ArrowRight)-(+!!keys.ArrowLeft)
    if(!ride)yaw-=turnKeys*dt*1.8
@@ -717,11 +741,14 @@ async function start(){
    // Keep the camera above ground even when zooming or tilting after a descent.
    focus.y=clamp(focus.y,1.6-(eyeOffset?.y??dist*Math.sin(tilt)),350)
   }
-  const fov=walking&&firstPerson?96:49
+  const fov=seated?66:walking&&firstPerson?96:49
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.rotation.set(-tilt,yaw,0,'YXZ');camera.position.copy(focus)
   if(!walking)camera.position.add(eyeOffset??new V(0,0,dist).applyQuaternion(camera.quaternion))
-  else if(firstPerson){
+  else if(seated){
+   camera.position.y+=1.39
+   player.root.visible=false
+  }else if(firstPerson){
    player.root.visible=true
    player.eye(role,camera.position)
   }else{
@@ -803,6 +830,16 @@ async function start(){
  canvas.onwheel=e=>{stop();zoom(Math.exp(e.deltaY*.001))}
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
+  if(e.button===0&&!freeLook&&walking&&rm302?.inRoom(focus)){
+   const [x,y]=toViewXY(e.clientX,e.clientY)
+   ray.setFromCamera({x:x/viewW()*2-1,y:1-y/viewH()*2},camera)
+   const wing=rm302.curtainHit(ray)
+   if(wing){
+    const axis=new V(1,0,0).applyQuaternion(camera.quaternion).x
+    curtainDrag={id:e.pointerId,x,value:rm302.st.curtain,dir:-wing.side*Math.sign(axis||1)}
+    canvas.setPointerCapture(e.pointerId);return
+   }
+  }
   if(e.pointerType==='mouse'){
    if(!freeLook){
     if(e.button===0&&!e.altKey)lockView()
@@ -820,6 +857,13 @@ async function start(){
   if(hit)visit(current,true,[hit.point.x,hit.point.z])
  }
  canvas.onpointermove=e=>{
+  if(curtainDrag?.id===e.pointerId){
+   const d=curtainDrag,dx=toViewXY(e.clientX,e.clientY)[0]-d.x
+   if(Math.abs(dx)>3||d.moved){
+    d.moved=true;rm302.pull(d.value+d.dir*dx/Math.min(180,viewW()*.25));sync302Buttons()
+   }
+   return
+  }
   const p=pointers.get(e.pointerId);if(!p)return
   const [dx,dy]=toViewDelta(e.clientX-p.clientX,e.clientY-p.clientY)
   if(!drag&&Math.hypot(dx,dy)<3)return
@@ -839,9 +883,13 @@ async function start(){
    yaw-=dx*.005;tilt=clamp(tilt-dy*.004,.12,1.555)
   }
  }
- canvas.onlostpointercapture=e=>{if(!document.pointerLockElement)pointers.delete(e.pointerId)}
+ canvas.onlostpointercapture=e=>{if(curtainDrag?.id===e.pointerId)curtainDrag=null;if(!document.pointerLockElement)pointers.delete(e.pointerId)}
  canvas.onpointercancel=e=>{pointers.delete(e.pointerId);unlock()}
  canvas.onpointerup=e=>{
+  if(curtainDrag?.id===e.pointerId){
+   if(!curtainDrag.moved)interact302('curtain')
+   curtainDrag=null;return
+  }
   if(e.pointerType==='mouse')return
   pointers.delete(e.pointerId);unlock()
   if(!drag&&walking&&role===2&&e.button===2)$('laugh').click()
@@ -904,9 +952,9 @@ async function start(){
   }
   for(const {b} of marks)b.style.display=rects.some(r=>r[3]===b)?'flex':'none'
  }
- const chart=document.createElement('canvas');chart.width=1120;chart.height=1100
+ const chart=document.createElement('canvas');chart.width=1120;chart.height=1360
  const ctx=chart.getContext('2d')
- ctx.scale(2,2);ctx.translate(280,170)
+ ctx.scale(2,2);ctx.translate(280,300)
  const mapColors={summer:['#cbdcc6','#85b260','#51985c'],spring:['#dbe6d8','#b3cf9e','#79b883'],autumn:['#f0e7d7','#e1c78e','#cb9e52'],winter:['#e1ebf1','#f6fbff','#c5d7e6']}
  let mapBase,mapSeason
  function paintMap(season){
@@ -917,7 +965,7 @@ async function start(){
   const [base,lawn,field]=dry?
    ['#e3e0d4','#bcb891','#a7ad78']:mapColors[season]||mapColors.spring
   mapBase=base
-  ctx.fillStyle=base;ctx.fillRect(-280,-170,560,550)
+  ctx.fillStyle=base;ctx.fillRect(-280,-300,560,680)
   function line(points,color,w=0){
    ctx.beginPath();for(let p of points)ctx.lineTo(...p)
    if(w){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}else{ctx.fillStyle=color;ctx.fill()}
@@ -934,14 +982,14 @@ async function start(){
  function chartDraw(full){
   const c=(full?map:radar).getContext('2d')
   c.save()
-  if(!full){const q=walking?1.3:.31;c.translate(180,180);c.scale(q,q);c.translate(-2*(focus.x+280),-2*(focus.z+170))}
+  if(!full){const q=walking?1.3:.31;c.translate(180,180);c.scale(q,q);c.translate(-2*(focus.x+280),-2*(focus.z+300))}
   c.fillStyle=mapBase;c.fillRect(-700,-700,2600,2600);c.drawImage(chart,0,0)
   if(full){
    dots.length=0;c.font='bold 21px Microsoft Yahei';c.textAlign='center';c.textBaseline='middle'
    for(const [id,n,x,z] of all.slice(1)){
     if(['FLAG','TOWER','STAND','NET','YARD'].includes(id))continue
     const label=n.replace(/第.教学楼(?=.)/,'').replace('小卖铺等商店','商店')
-    let u=(x+280)*2,v=(z+170)*2,w=c.measureText(label).width+18
+    let u=(x+280)*2,v=(z+300)*2,w=c.measureText(label).width+18
     if(id==='POND')u-=25
     if(id==='U01')u+=24
     c.fillStyle=id===current?'#146451':'#fffdf2';c.beginPath();c.roundRect(u-w/2,v-17,w,34,9);c.fill()
@@ -949,19 +997,19 @@ async function start(){
     dots.push([u,v,w,id])
    }
   }
-  c.translate(2*(focus.x+280),2*(focus.z+170));c.rotate(-yaw)
+  c.translate(2*(focus.x+280),2*(focus.z+300));c.rotate(-yaw)
   if(!full&&!walking)c.scale(2.4,2.4)
   c.beginPath();c.moveTo(0,-18);c.lineTo(12,13);c.lineTo(0,8);c.lineTo(-12,13);c.closePath();c.fillStyle='#146ee3';c.fill();c.strokeStyle='white';c.lineWidth=3;c.stroke();c.restore()
  }
  map.onclick=e=>{
   const r=map.getBoundingClientRect(),sim=isSimLand()
   const mw=sim?r.height:r.width,mh=sim?r.width:r.height
-  const scale=Math.min(mw/1120,mh/1100)
+  const scale=Math.min(mw/1120,mh/1360)
   const [ox,oy]=toViewDelta(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))
-  const x=ox/scale+560,y=oy/scale+550
+  const x=ox/scale+560,y=oy/scale+680
   const hit=dots.find(([u,v,w])=>Math.abs(u-x)<w/2&&Math.abs(v-y)<18)
   if(hit)go(hit[3]);else{
-   $('atlas').close();stop();const pos=nearest(x/2-280,y/2-170)
+   $('atlas').close();stop();const pos=nearest(x/2-280,y/2-300)
    if(walking)visit(current,true,pos);else{eyeOffset=null;focus.set(pos[0],2,pos[1]);dist=100}
   }
  }
@@ -1031,8 +1079,49 @@ async function start(){
  }
  const rm302=classrooms?.room302||null,rm302UI=[]
  let primary302=null
+ const talk=document.createElement('section')
+ talk.id='lessonTalk';talk.hidden=true;talk.className='panel'
+ $('ui').append(talk)
+ function closeTalk(){
+  talk.hidden=true;rm302.st.talking=null;sync302Buttons()
+ }
+ function speak302(id){
+  unlock()
+  rm302.st.talking=id
+  const teacher=id==='teacher',math=rm302.st.screen!==2
+  const lines=teacher?(math?[
+   ['老师，开口方向怎么看？','看二次项系数 a。a 大于零时开口向上，小于零时向下。'],
+   ['顶点怎么找？','先找对称轴 x = −b / (2a)，再代回原式求纵坐标。']
+  ]:[['老师，怎么背得更牢？','先读准节奏，再合上书，试着复述每一句的意思。']]):
+   [['我可以坐这儿吗？','当然！最后一排中间给你留着呢。'],['讲到哪儿了？',math?'正在讲二次函数。先看黑板上的抛物线吧。':'现在是晨读，跟着大家一起读吧。']]
+  const line=document.createElement('strong'),name=teacher?'老师':'同桌'
+  const say=s=>line.textContent=name+' · '+s
+  say(teacher?'有哪里还没听懂？':'嗨，怎么啦？')
+  talk.replaceChildren(line)
+  for(const [q,a] of [...lines,['结束对话',null]]){
+   const b=document.createElement('button');b.textContent=q
+   b.onclick=()=>a?say(a):closeTalk();talk.append(b)
+  }
+  talk.hidden=false;sync302Buttons()
+ }
+ function stand302(){
+  focus.copy(seated.pos);yaw=seated.yaw;tilt=seated.tilt;heading=seated.heading
+  seated=null;rm302.st.seated=false;player.root.visible=true
+  closeTalk();skills()
+ }
  function interact302(id){
   if($('roomBar').hidden||!rm302UI.some(u=>u.item.id===id&&!u.btn.hidden))return
+  if(id==='teacher'||id==='peer')return speak302(id)
+  if(id==='seat'){
+   if(seated)return stand302()
+   if(air||landing||ride||jumpY||jumpVy)return toast('请先站稳再入座')
+   seated={pos:focus.clone(),yaw,tilt,heading}
+   rm302.st.seated=true;transition=null;stepGoal=null;keys={}
+   focus.copy(rm302.seat);yaw=heading=-pi/2;tilt=-.025
+   pendingYaw=pendingTilt=0
+   closeTalk();hints();toast('已在最后一排坐下 · 按 E 起身')
+   return
+  }
   const r=rm302.toggle(id,focus)
   if(r.msg)toast(r.msg)
   sync302Buttons()
@@ -1042,6 +1131,7 @@ async function start(){
    const on=u.item.getState()
    u.btn.classList.toggle('active',on)
    u.btn.title=u.item.label()
+   if(u.item.id==='seat')u.btn.lastChild.textContent=seated?'起身':'坐下' 
    u.label.textContent='E · '+u.item.label()
   }
  }
@@ -1065,15 +1155,17 @@ async function start(){
   if(!active&&!$('ui').classList.contains('in-302'))return
   $('ui').classList.toggle('in-302',active)
   const inside=active&&rm302.inRoom(pos),tmp=new V()
+  if(!inside&&!talk.hidden)closeTalk()
   let best=null,bestScore=Infinity,bx,by,hasButtons=false
   for(const u of rm302UI){
    const {id,anchor}=u.item
    const d=Math.hypot(anchor.x-pos.x,anchor.z-pos.z)
    u.near=active&&d<=2.1&&(inside||id==='frontDoor'||id==='backDoor')
-   const show=inside||u.near
+   if(['seat','teacher','peer'].includes(id)&&(!walking||!inside))u.near=false
+   const show=inside&&(walking||!['seat','teacher','peer'].includes(id))||u.near
    if(u.btn.hidden===show)u.btn.hidden=!show
    hasButtons||=show
-   if(!u.near)continue
+   if(!u.near||seated||!talk.hidden)continue
    tmp.copy(anchor).project(camera)
    const w=viewW(),h=viewH()
    const x=(tmp.x+1)*w/2,y=(1-tmp.y)*h/2
@@ -1271,6 +1363,8 @@ async function start(){
   }
   if(walking){
    if(e.code==='Escape')unlock()
+   if(e.code==='Escape'&&!talk.hidden){closeTalk();return}
+   if(seated&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)stand302();return}
    if(digit>=0){if(!e.repeat)switchRole(digit);return}
    if(e.code==='KeyE'&&besideBoard()&&!e.repeat){e.preventDefault();$('boardPrompt').click();return}
    if(e.code==='KeyE'&&!air&&primary302&&!e.repeat){e.preventDefault();interact302(primary302);return}

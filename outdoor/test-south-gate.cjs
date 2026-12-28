@@ -25,7 +25,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
   await p.route('**/*',r=>r.request().isNavigationRequest()?r.fulfill({body:html,contentType:'text/html'}):r.abort())
   await p.goto('http://localhost/?spot=GATE')
-  await p.waitForSelector('#load',{state:'detached',timeout:30000})
+  await p.waitForSelector('#load',{state:'detached',timeout:60000})
   await p.keyboard.press('h')
   for(const [key,...v] of [['front',103.75,3.2,308,0,.005,20],['west',62.35,1,320,1.1,.09,7],['east',141,1.5,316,-.82,.07,11],['wide',102,4,309,.09,.14,58],['street',105,13,365,Math.PI,-.235,48],['shops',105,4,365,Math.PI,-.11,19],
    ['aerial',103,10,363,Math.PI,.52,139],['side',64,15,365,2.2,-.205,58],

@@ -108,9 +108,9 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    ['九班 · 三教302','阶梯教室 · 若士楼','风雨操场','食堂'].sort())
   for(const [name,x,z,dir] of [['风雨操场',-89,1,1],['食堂',1,9,-1]]){
    await page.locator('#results button').filter({hasText:name}).click()
-   await page.waitForFunction(([x,z])=>Math.abs(window.center[0]-280-x)<.1&&Math.abs(window.center[1]-170-z)<.1,[x,z])
+   await page.waitForFunction(([x,z])=>Math.abs(window.center[0]-280-x)<.1&&Math.abs(window.center[1]-300-z)<.1,[x,z])
    await page.keyboard.down('w')
-   try{await page.waitForFunction(([z,dir])=>(window.center[1]-170-z)*dir>2,[z,dir],{timeout:8000})}
+   try{await page.waitForFunction(([z,dir])=>(window.center[1]-300-z)*dir>2,[z,dir],{timeout:8000})}
    finally{await page.keyboard.up('w')}
    await page.click('#mini');await page.click('#enterablePlaces')
   }
@@ -163,8 +163,8 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   const approach=async x=>{
    await page.click('#search')
    await page.locator('#map').evaluate((map,x)=>{
-    const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1100)
-    map.onclick({clientX:r.left+r.width/2+2*x*s,clientY:r.top+r.height/2+32*s})
+    const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1360)
+    map.onclick({clientX:r.left+r.width/2+2*x*s,clientY:r.top+r.height/2+162*s})
    },x)
    await page.waitForTimeout(700)
    await page.keyboard.down('Shift');await page.keyboard.down('w')
@@ -172,7 +172,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    await page.waitForTimeout(950)
    await page.keyboard.up('w');await page.keyboard.up('Shift')
    await page.waitForTimeout(400)
-   return page.evaluate(()=>window.center[1]-170)
+   return page.evaluate(()=>window.center[1]-300)
   }
   const wall=await approach(48)
   await shot('wall-stop')
@@ -186,8 +186,8 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.click('#mini')
   await page.locator('#map').evaluate(map=>{
    // Start in the courtyard south of the first teaching building.
-   const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1100)
-   map.onclick({clientX:r.left+r.width/2+44*s,clientY:r.top+r.height/2+244*s})
+   const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1360)
+   map.onclick({clientX:r.left+r.width/2+44*s,clientY:r.top+r.height/2+374*s})
   })
   await page.keyboard.press('Space')
   await page.waitForFunction(()=>window.eye[1]>35)
@@ -209,8 +209,8 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.click('#walk');await page.click('#depart')
   await page.click('#search')
   await page.locator('#map').evaluate(map=>{
-   const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1100)
-   map.onclick({clientX:r.left+r.width/2+96*s,clientY:r.top+r.height/2+8*s})
+   const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1360)
+   map.onclick({clientX:r.left+r.width/2+96*s,clientY:r.top+r.height/2+138*s})
   })
   await page.waitForTimeout(700)
   await page.mouse.move(230,390);await page.mouse.down()

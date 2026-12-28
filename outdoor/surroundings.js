@@ -280,73 +280,155 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     addSlab(x, z, 29, 17, h, rnd() > 0.5 ? 0xc9beae : 0xb8c0c4)
   }
 
-  // === ZONE 2: WEST NEIGHBORHOOD CLEAR OF NEW WEST OUTER RIVER (Fig. 3, 4) ===
-  const westRows = [
-    [-228, 260, 36], [-244, 215, 38], [-258, 168, 40], [-270, 120, 42],
-    [-284, 72, 42], [-300, 24, 42], [-316, -24, 40], [-330, -74, 38],
-  ]
-  for (const [wx, wz, ww] of westRows) {
-    const h = 19 + rnd() * 4, d = 11.5 + rnd() * 1.5
-    if (!canPlace(wx, wz, ww, d, 20)) continue
-    addSlab(wx, wz, ww, d, h, 0xe4e2dc)
-    // Terracotta-red end bays & slate roofs matching Photo 7 left
-    addSolid(wx - ww * 0.42, wz, ww * 0.17, d + 0.3, h, 0x9b4537)
-    addSolid(wx + ww * 0.42, wz, ww * 0.17, d + 0.3, h, 0x9b4537)
-    addSolid(wx, wz, ww + 0.6, d + 0.6, 0.7, rnd() > 0.4 ? 0x525f6c : 0x3b6f98, h)
-    addSolid(wx, wz, ww * 0.3, d * 0.55, 2.2, 0xd8dce0, h + 0.7)
-  }
-  // Far-west slender high-rise clusters (Photo 5 top-right & Photo 7 top-left)
-  for (const [x, z] of [[-383, -115], [-402, -56], [-376, 90], [-342, 233], [-365, 290]]) {
-    addSlab(x, z, 26, 17, 56 + rnd() * 20, rnd() > 0.5 ? 0xd9dbd9 : 0xc6c1b7)
+  // West: narrow gables face the street, stacked enclosed balconies face south.
+  const ivory=0xe3dfd4, smoke=0x526369, stone=0xbcb8ae
+  const westX=z=>-282+.267*z
+  for(let i=0;i<15;i++){
+    const z=-83+i*27, x=westX(z), floors=i<11?7:9+i%3
+    const h=floors*3.1, brick=i<11?0xab7062:0xdac6a3
+    for(const end of [x,x-61]){
+      addSolid(end-25,z,58,24,.12,0x8a8983)
+      addSlab(end-24,z,48,13,h,ivory)
+      addSolid(end-24,z,48.5,13.6,.45,0x767674,h)
+      addSolid(end-17,z,6,5,2,stone,h+.45)
+      for(let b=0;b<4;b++){
+        addSolid(end-5-b*11,z+4,2.6,1.85,.45,0x526573,h+.46)
+        addSolid(end-5-b*11,z+3,2.7,.56,.78,ivory,h+.46)
+      }
+      for(const side of [-1,1]){
+        addSolid(end+.12,z+side*4.6,.35,3.9,h-2,brick)
+        addSolid(end-1.7,z+side*6.56,3.6,.24,h-2,brick)
+      }
+      for(let j=0;j<floors;j++){
+        const y=j*3.1
+        addSolid(end+.21,z,.48,3.65,.38,ivory,y)
+        addSolid(end+.49,z,.12,2.54,1.82,smoke,y+.75)
+        addSolid(end+.56,z,.08,.12,1.84,stone,y+.74)
+        for(let b=0;b<5;b++){
+          const u=end-5.6-b*9.5
+          addSolid(u,z+7,6.8,1.34,3.08,ivory,y)
+          addSolid(u,z+7.7,6.46,.12,1.82,smoke,y+.86)
+          for(const dx of [-1.6,0,1.6])addSolid(u+dx,z+7.79,.09,.08,1.85,stone,y+.85)
+        }
+      }
+    }
+    // Leave breaks for the side streets.
+    const width=i%4===2?18:27.9
+    addShop(x+5.6,z,width,5.8,4.25,-1.31)
+    addSolid(x+5.6,z,width,6.15,.35,stone,4.25,-1.31)
+    addSolid(x+8.46,z-.76,width-.1,.22,1.05,0x49545b,3.16,-1.31)
+    addSolid(x+12,z,27.94,11,.10,0x99968c,0,-1.31)
+    if(i%2===0)addSlab(x-140,z,26,16,40+i%3*9,0xcfc9bd)
   }
 
   // === ZONE 3: NORTH SIDE BEHIND 信息大楼 / 食堂 / 风雨操场 (Photos 4, 6, 8) ===
-  // 5 NE Blue-Roofed 校外居民楼 (exact coordinates from satellite layout)
-  for (const rz of [-135.25, -169.0, -202.5, -235.75, -269.25]) {
-    if (canPlace(200.75, rz, 51.5, 15.0, 12)) {
-      addSlab(200.75, rz, 51.5, 15.0, 19.5, 0xd9d2c7)
-      addSolid(200.75, rz, 52.3, 15.8, 0.85, 0x3a77a8, 19.5)
-      addHip(200.75, rz, 52.0, 15.5, 2.6, 0x356e9c, 20.2)
+  // L-shaped residential frontage outside the dormitory wall. Local +v faces campus.
+  function housing(x,z,side,bays,floors,tile,rounded=false){
+    const length=bays*5, h=floors*3.12+1.7
+    function part(u,v,w,d,height,col,y,angle=0){
+      addSolid(x+(side?v:u),z+(side?-u:v),w,d,height,col,y,angle+side*Math.PI/2)
     }
-  }
-  // Immediate North Urban Village / Town Houses (Photos 6 & 8 middle band)
-  const villageCols = [0xe2ddd4, 0xd4cbc0, 0xcfc4b7, 0xb88f7b, 0xcdcfcf]
-  const roofSheds = [0x9c3b32, 0x386c96, 0x525f6b]
-  for (let z = -146; z >= -250; z -= 48) {
-    for (let x = -191; x <= 156; x += 49) {
-      const w = 13 + rnd() * 7, d = 9 + rnd() * 4, h = 13 + rnd() * 8
-      const jx = x + (rnd() - 0.5) * 4, jz = z + (rnd() - 0.5) * 3
-      if (!canPlace(jx, jz, w, d, 13)) continue
-      addSlab(jx, jz, w, d, h, villageCols[Math.floor(rnd() * villageCols.length)])
-      if (rnd() < 0.58) {
-        addSolid(jx, jz, w + 0.5, d + 0.5, 0.65, roofSheds[Math.floor(rnd() * roofSheds.length)], h)
+    part(0,-7,length,14,h,tile,0)
+    part(0,-7,length+.38,14.38,.23,0x86827e,h)
+    part(-length*.28,-8,5,4,1.85,tile,h)
+    part(0,-7,length+.1,13.9,.14,0x686865,h+.24)
+    const frame=0xbdbcb4
+    for(let f=0;f<floors;f++){
+      const y=2.6+f*3.12
+      for(let i=0;i<bays;i++){
+        const u=(i+.5)*5-length/2,depth=i%3===1?.16:.76
+        const pane=[0x60787c,0x536369,0x708583,0x465659][(f*7+i*3+bays)%4]
+        part(u,depth/2,4.96,depth,3.11,tile,y-.9)
+        part(u,depth+.04,4.62,.1,1.91,pane,y)
+        for(let j=-2;j<=2;j++)part(u+j*.78,depth+.115,.047,.07,1.92,frame,y)
+        part(u,depth+.12,4.64,.08,.055,frame,y+1.43)
+        part(u,depth+.12,4.9,.28,.11,0x918677,y-.1)
+        for(let line=0;line<6;line++)part(u,depth+.012,4.93,.027,.018,0xa59889,y-.84+.125*line)
+        if(i%3===1){
+          for(let j=-10;j<=10;j++)part(u+j*.215,.38,.028,.04,1.88,0x8b8a83,y)
+          part(u-1.55,.68,.94,.55,.68,0xe1ded3,y+.09)
+          part(u-1.55,.97,.55,.05,.47,0x545c60,y+.19)
+        }
       }
-      addSolid(jx + (rnd() - 0.5) * w * 0.3, jz, 3.2, 3.0, 2.1, 0xd9dde0, h + 0.5)
+      if(rounded){
+        for(const dz of [4.1,8.8,12.2]){
+          addSolid(x+length/2+.04,z-dz,.1,2.8,1.94,0x53656b,y)
+          for(let k=-3;k<=3;k++)addSolid(x+length/2+.13,z-dz+k*.4,.06,.038,1.94,frame,y)
+          addSolid(x+length/2+.13,z-dz,.06,2.8,.05,frame,y+1.38)
+        }
+        for(let j=0;j<12;j++){
+          const a=(j+.5)*Math.PI/24,r=2.25
+          for(const [bottom,dh,col] of [[-.9,.9,tile],[0,1.91,0x58676b],[1.91,.31,tile]]){
+            part(length/2-1.6+r*Math.sin(a),-1.3+r*Math.cos(a),.315,.15,dh,col,y+bottom,a)
+          }
+        }
+      }
     }
   }
-  // Iconic campus mushroom water tower is now modeled in outdoor/gym_complex.py.
-  // Dense Continuous NW Off-Campus 5-7 Storey Apartment Wall behind B_N, TENNIS & U02 (Figs 4, 5, 10, 12!)
-  const nwAptCols = [0xd8d2c7, 0xd4be8e, 0xcac6bf, 0xc9b5a0, 0xdedad2, 0xc4c7c9]
-  const nwAptList = [
-    [-250, -76, 30, 13, 20, 0.0],
-    [-250, -112, 32, 13, 21, 0.0],
-    [-246, -146, 30, 13, 19, 0.0],
-    [-214, -150, 32, 13, 22, 0.0],
-    [-182, -152, 30, 13, 20, 0.0],
-    [-152, -150, 28, 13, 21, 0.25],
-    [-128, -136, 26, 13, 22, 0.50],
-    [-106, -118, 26, 13, 21, 0.54],
-    [-86, -102, 24, 13, 20, 0.54],
-    [-64, -96, 24, 13, 19, 0.54],
-    [-44, -102, 24, 13, 20, 0.48],
-    [-22, -112, 24, 13, 21, 0.42],
-  ]
-  for (let i = 0; i < nwAptList.length; i++) {
-    const [nx, nz, w, d, h, ry] = nwAptList[i]
-    if (!canPlace(nx, nz, w, d, 10)) continue
-    addSlab(nx, nz, w, d, h, nwAptCols[i % nwAptCols.length], 0, ry)
-    addSolid(nx, nz, w + 0.5, d + 0.5, 0.7, i % 3 === 1 ? 0x8d473a : 0x525c66, h, ry)
-    addSolid(nx, nz, w * 0.28, d * 0.5, 2.2, 0xd8dce0, h + 0.7, ry)
+  housing(111,-126,0,6,6,0xd9d5c8)
+  housing(143,-126,0,6,7,0xc7afa4,true)
+  for(let i=0;i<5;i++)housing(158,-156-29*i,1,5,6+i%2,[0xc7afa4,0xccc9bf,0xc8bfb1][i%3])
+
+  // Low residential blocks parallel to the north wall, with recessed window bands.
+  for(const [x,z,w,slope,floors] of [
+    [-78,-100,26,.257,6],[-50,-107,28,.257,7],[-19,-113,31,.161,6],
+    [15,-118.5,34,.161,7],[50,-124,33,.161,6],[80,-130,25,.36,6]
+  ]){
+    const a=Math.atan(slope),h=floors*3.15+1.7
+    const face=(u,v,width,depth,height,color,y)=>addSolid(x+u*Math.cos(a)+v*Math.sin(a),z-u*Math.sin(a)+v*Math.cos(a),width,depth,height,color,y,a)
+    face(0,0,w,13,h,0xc9c6bb,0)
+    face(0,0,w+.5,13.6,.36,0x737674,h)
+    face(-w*.29,0,4.6,5,1.6,0xaba69a,h+.36)
+    for(let j=0;j<floors;j++){
+      const y=2.54+j*3.15
+      face(0,6.56,w-1,.16,1.97,0x465857,y)
+      face(0,6.75,w,.58,.16,0xe3ded0,y-.16)
+    }
+    for(let u=1;u<w;u+=3.15)face(u-w/2,6.69,.16,.22,h,0xbfbdb2,0)
+    face(w*.31,6.9,2.65,1.3,h+.32,0xadaea8,0)
+  }
+
+  // North: angled street front follows the two fence lines around the tennis courts.
+  const taupe=[0xc1afa2,0xd4c8b5,0xb3b1a8,0xc9b5ac]
+  for(const [x,z,a,w,floors,k] of [
+    [-286,-112,.61,29,6,3],[-257,-126,.44,27,6,2],[-230,-139,.44,30,7,0],[-201,-153,.44,31,7,0],
+    [-170,-165,.06,28,7,3],[-134,-151,-1.06,21,6,2],[-121,-129,-1.06,23,8,1],
+    [-108,-106,-1.06,26,7,2]
+  ]){
+    const h=4+floors*3.1, c=Math.cos(a), s=Math.sin(a)
+    const part=(u,v,b,d,t,col,y)=>addSolid(x+c*u+s*v,z-s*u+c*v,b,d,t,col,y,a)
+    part(0,3,w,23,.09,0x99948a,0)
+    addShop(x,z,w,13,4,a)
+    addSlab(x,z,w,13,h-4,k===1?0xe0bd81:taupe[k],4,a)
+    part(0,0,w+.6,13.6,.42,0x827977,h)
+    part(-w*.28,-1,5,5,1.7,stone,h+.42)
+    for(let b=0;b<3;b++){
+      const u=(b-1)*w/3, width=w/3-1.3
+      part(u,7,width,1.22,h-4,taupe[k],4)
+      for(let j=0;j<floors;j++){
+        const y=4+j*3.1
+        part(u,7.68,width-.26,.15,1.85,(j+b)%3?0x45595a:0x687574,y+.84)
+        part(u,7.82,width,.38,.15,ivory,y+.68)
+        for(const dx of [-.25,0,.25])part(u+dx*width,7.8,.09,.1,1.85,stone,y+.84)
+        if((b+j)%3===0)part(u+width*.32,8,.89,.56,.59,ivory,y+.1)
+      }
+    }
+  }
+  for(const [x,z,w,h] of [[-318,-111,23,21],[-304,-144,36,20],[-260,-161,37,24],[-104,-159,24,21],[-82,-141,32,18],[-50,-135,26,22],[-17,-137,30,19],[18,-139,31,24],[54,-142,30,19]]){
+    addSlab(x,z,w,12,h,taupe[h%4])
+    addSolid(x,z,w+.5,12.6,.5,0x796e68,h)
+  }
+  // Staggered second and third rows leave lanes between the apartment blocks.
+  for(let row=0;row<4;row++){
+    for(let i=0;i<10;i++){
+      const x=-272+i*39+row%2*8, z=-190-row*26+Math.min(35,Math.max(0,x+140)*.24)
+      const h=16+(i+row*3)%5*3.1
+      if(!canPlace(x,z,35,15,6))continue
+      addSolid(x,z,38,24,.08,0x99968c)
+      addSlab(x,z,34,14,h,taupe[(i+row)%4])
+      addSolid(x,z,34.6,14.5,.45,0x827a74,h)
+      addSolid(x+8,z,5,4,1.8,stone,h+.45)
+    }
   }
   // Northern High-Rise Horizon (Photo 8 top skyline)
   for (const [nx, nz, w, d, h, col] of [
@@ -372,21 +454,42 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     }
   }
 
-  // === ZONE 4: EAST SIDE ACROSS 才都大道 — Continuous zero-gap first row (Fig. 4) ===
-  const eastCols = [0xd9cdb9, 0xcfb295, 0xd2c4ae, 0xc9b79e]
-  for (let curZ = -260; curZ < 350; ) {
-    const w = 28 + Math.floor(rnd() * 8)
-    const h = 20.5 + rnd() * 5.5, d = 15, x = 320
-    const z = curZ + w / 2
-    curZ += w
-    if (canPlace(x, z, d, w, 12)) {
-      addShop(x, z, d + 0.3, w - 0.04, 4.2)
-      addSlab(x, z, d, w - 0.02, h - 4.2, eastCols[Math.floor(rnd() * eastCols.length)], 4.2)
-      addSolid(x, z, d + 0.55, w - 0.06, 0.75, rnd() > 0.45 ? 0x8e3c34 : 0x4b5c69, h)
+  // East: shop podium, cream low-rise homes with slate dormers, then towers.
+  for(let i=0;i<20;i++){
+    const z=-268+i*30, blue=i>=7&&i<=14
+    const floors=blue?4:6+i%3, h=5+floors*3.1, w=blue?19:26
+    addSolid(354,z,104,29.98,.09,0xa59f92)
+    addShop(320,z,29.94,19,4.65,Math.PI/2)
+    addSolid(320,z,30,19.6,.35,ivory,4.65)
+    addSlab(320,z,15,w,h-5,blue?0xe0d5b9:taupe[i%4],5)
+    if(blue){
+      addSolid(320,z,16,w+1,.32,ivory,h)
+      addHip(320,z,16,w+1,3.85,0x53697c,h+.32)
+      for(const side of [-1,1]){
+        addSolid(313.6,z+side*4,2.5,3,1.9,ivory,h+.32)
+        addSolid(312.3,z+side*4,.12,1.64,1.37,smoke,h+.5)
+        addHip(313.6,z+side*4,3.1,3.5,1,0x44586a,h+2.22)
+      }
+    }else{
+      addSolid(320,z,15.6,w+.6,.45,0x766961,h)
+      for(let j=0;j<floors;j++){
+        addSolid(312,z,1.25,w-4,2.9,ivory,5+j*3.1)
+        addSolid(311.3,z,.18,w-5,1.85,smoke,5.8+j*3.1)
+      }
+      for(let b=-2;b<=2;b++)addSolid(311.1,z+b*4,.35,.28,h-5,stone,5)
     }
-  }
-  for (const [x, z] of [[398, -222], [411, -163], [373, -32], [394, 134], [381, 201], [371, 345]]) {
-    addSlab(x, z, 23, 31, 44 + rnd() * 30, rnd() > 0.5 ? 0xd5d2cb : 0xbbc2c6)
+    addSlab(353,z,31,15,18+i%3*3,taupe[i%4])
+    for(const x of [395,454]){
+      if((i+(x===454?2:0))%6===0)continue
+      const tz=z+(x===454?12:0), top=44+((i*7+x)%11)*3.1
+      addSlab(x,tz,20,24,top,[0xd9d5cc,0xd5c4b7,0xc9c7c0][i%3])
+      for(const side of [-1,1]){
+        addSlab(x-10,tz+side*8,3,6,top+1,0xb7ac9e)
+        addSolid(x-11.7,tz+side*5,.5,1.35,top,smoke)
+      }
+      addSolid(x,tz,21,25,.55,stone,top)
+      addSolid(x,tz,9,11,3,stone,top+.55)
+    }
   }
 
   // Build InstancedMeshes cleanly
@@ -408,7 +511,7 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     return im
   }
   const boxGeo = new T.BoxGeometry(1, 1, 1)
-  const hipGeo = new T.ConeGeometry(0.71, 1, 4).rotateY(Math.PI / 4)
+  const hipGeo = new T.CylinderGeometry(.42, .71, 1, 4).rotateY(Math.PI / 4)
   plainMat.onBeforeCompile = s => {
     s.uniforms.uNight = uNight
     s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace('#include <color_fragment>',
@@ -437,6 +540,8 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     const t = i / 17
     pushT(-182 - t * 110, 315 - t * 412, 8.0 + rnd() * 2.2)  // Outer west river bank
   }
+  for(let z=-84;z<293;z+=8)pushT(westX(z)+18,z,9+rnd()*3)
+  for(let z=-240;z<320;z+=11)pushT(305,z,8+rnd()*2)
   let setSeason=()=>{},setSnow=()=>{}
   if (bTrees.length) {
     const tTrunks = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.26, 1, 7), new T.MeshLambertMaterial({ color: 0x4d3b2c }), bTrees.length)
