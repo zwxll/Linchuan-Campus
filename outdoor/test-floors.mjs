@@ -12,10 +12,10 @@ const {decks}=JSON.parse(read('../build/outdoor/plan.json'))
 const {surface,surfaceAt,base}=walkFloors(grid,decks,ground,()=>null)
 
 // Enter the same covered walkway from the road or any upper gallery.
-assert.equal(surfaceAt(55,134,0),.3)
-assert.equal(surface(55,134),.3)
-for(const y of [3.6,7.2,10.8,14.4,18])assert.equal(surfaceAt(55,134,y),y)
-assert.equal(surface(45,132),.147)
+assert.equal(surfaceAt(62.5,134,0),.3)
+assert.equal(surface(62.5,134),.3)
+for(const y of [3.6,7.2,10.8,14.4,18])assert.equal(surfaceAt(62.5,134,y),y)
+assert.equal(surface(52.5,132),.147)
 assert.equal(surfaceAt(172,263,3.4),3.52)
 for(const d of decks){
  const x=(d.x0+d.x1)/2+(d.rMin?(d.rMin+d.r)/2:0),z=(d.z0+d.z1)/2,y=(d.y0+(d.y1??d.y0))/2

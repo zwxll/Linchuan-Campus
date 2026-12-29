@@ -15,9 +15,19 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
  const admin=process.argv.includes('--admin')
  const west=process.argv.includes('--west')
  const teach4=process.argv.includes('--teach4')
- const shotDir=path.join(dir,green?'qa-green':u01?'qa-u01':gable?'qa-gable':city?'qa-city':roads?'qa-roads':venues?'qa-venues':pond?'qa-pond':rooms?'qa-rooms':grove?'qa-grove':tower?'qa-tower':courts?'qa-courts':teach4?'qa-teach4':west?'qa-west':admin?'qa-admin':'qa-nw')
+ const shotDir=path.join(dir,process.argv.includes('--junction')?'qa-junction':green?'qa-green':u01?'qa-u01':gable?'qa-gable':city?'qa-city':roads?'qa-roads':venues?'qa-venues':pond?'qa-pond':rooms?'qa-rooms':grove?'qa-grove':tower?'qa-tower':courts?'qa-courts':teach4?'qa-teach4':west?'qa-west':admin?'qa-admin':'qa-nw')
  fs.mkdirSync(shotDir,{recursive:true})
  const src=fs.readFileSync('main.js','utf8').replace('function move(dx,dz){',`
+ window.checkJunction=()=>{
+  const walls=[]
+  for(const [x,y,z,dx,dz] of [[25.167,0,14.505,0,1],[-14.025,0,14.837,-1,0],[-98.61,.1,20.577,-1,0],[65.202,.3,249.057,-1,0],[65.245,.3,247.14,-1,0]]){
+   window.nwPlace(x-dx*.85,z-dz*.85,y)
+   for(let i=0;i<10;i++)move(dx*.17,dz*.17)
+   walls.push((focus.x-x)*dx+(focus.z-z)*dz)
+  }
+  const paving=[[-40.26,293],[-40.2,300],[-43,279.9],[-43,280.1],[-46,281]].map(([x,z])=>ground(x,z,0))
+  return {walls,paving}
+ }
  window.nwRoadSamples=()=>{
   const surfaces=[]
   scene.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&o.material.name)surfaces.push(o)})
@@ -168,7 +178,16 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    console.log('SHOT:',name)
   }
 
-  if(roads){
+  if(process.argv.includes('--junction')){
+   await snap('junction.png',[-33,4,298,-47,0,296,54])
+   await snap('lane.png',[-43,3,287,-43,0,280,53])
+   const result=await p.evaluate(()=>window.checkJunction())
+   console.log(JSON.stringify(result))
+   assert(result.walls.every(d=>d<-.25),'Walked through wall')
+   assert(result.paving.every(h=>h>=.035),'Gap in pavement')
+   assert(Math.abs(result.paving[2]-result.paving[3])<.002,'Step at court')
+   await walkSeg('South court approach',[-43,275,0],[[-43,296],[-53,295.5]])
+  }else if(roads){
    await snap('east.png',[194,42,32,235,0,34,52])
    await snap('drain.png',[-40,10,31,-45,0,32,67])
    await snap('fork.png',[-170,26,177,-173,0,191,60])
@@ -323,7 +342,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    const behind=await walkSeg('302 blackboard side',[6.43,155.5,7.38],[[6.43,150.2],[5.45,150.2]])
    assert(Math.abs(behind[2]-7.38)<.01&&Math.abs(behind[1]-150.2)<.01)
    const offPod=await walkSeg('302 step off podium N',[5.45,150.2,7.38],[[5.45,149.0]])
-   assert(Math.abs(offPod[2]-7.2)<.01,`Expected floor y=7.2 north of 75% podium, got ${offPod[2]}`)
+   assert(Math.abs(offPod[2]-7.215)<.001,`Expected tile top y=7.215 north of 75% podium, got ${offPod[2]}`)
    await walkSeg('302 first row side',[4.82,155.5,7.2],[[4.82,149],[4.82,151.32],[-3,151.32]])
    await snap('west-stair.png',[-18.17,5.3,158.6,-24.12,3.95,158.6,82])
    await snap('canal.png',[-34.41,14,164,-34.41,0,133,66])

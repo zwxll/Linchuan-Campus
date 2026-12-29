@@ -116,7 +116,10 @@ async function start(){
   walkDataReady=true
   for(const {geometry:g,material,userData:{id}} of buildings){
    if(!g.boundingBox)g.computeBoundingBox()
-   if(/^(陶砖|砖红|连廊深红砖|楼梯间陶砖隔墙|西楼墙砖|隔间板)$/.test(material.name)){
+   const finish=material.name.replace(/\.\d+$/,'')
+   const windowWall=id.startsWith('TEACH_W')&&finish==='蓝绿玻璃'
+   const diningWall=id==='CANTEEN'&&finish==='教室内墙'
+   if(windowWall||diningWall||/^(陶砖|砖红|连廊深红砖|楼梯间陶砖隔墙|西楼墙砖|隔间板|食堂暖陶砖|球馆内白墙)$/.test(finish)){
     const p=g.attributes.position,index=g.index
     for(let i=0;i<(index?index.count:p.count);i+=3){
      const face=new T.Triangle()

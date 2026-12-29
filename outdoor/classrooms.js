@@ -1202,9 +1202,9 @@ export function buildClassrooms(scene,rooms){
     const distance=z-rc.wallZ(x)
     if(distance*dz>=0||Math.abs(distance+dz)>.98)continue
     const gap=doorGap(rc,x)
-    if(gap<=.1||gap>.59)continue
+    if(gap<=.02||gap>.59)continue
     const door=x<(rc.x0+rc.x1)/2?rc.doorBackX:rc.doorFrontX
-    return Math.sign(door-x)*Math.min(Math.abs(dz),gap-.08)
+    return Math.sign(door-x)*Math.min(Math.abs(dz),gap-.02)
    }
    return 0
   },

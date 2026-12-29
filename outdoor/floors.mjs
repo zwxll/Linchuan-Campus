@@ -58,7 +58,7 @@ export function walkFloors(grid,decks,ground,roofAt){
   return q===255?null:q/20
  }
  function surfaceAt(x,z,curY,tread=false){
-  if(x>=200.4&&x<=204.7&&z>=221.5&&z<230)return 0
+  if(x>=200.4&&x<=204.7&&z>=221.5&&z<230)return ground(x,z,0)
   if(x>198.3&&x<200.4&&z>=221.5&&z<229.8){
    const run=z-221.5
    return .09+.17*(run>=8?18:9*Math.floor(run/4)+Math.min(9,1+Math.floor(run%4/.3)))
