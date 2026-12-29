@@ -148,7 +148,7 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
  }
  // Stepped limestone surrounds with paired wrought-iron scrolls.
  for(const east of [false,true]){
-  const dx=east?11.8:11.5,dz=east?7.5:-5,angle=-Math.atan2(dz,dx)
+  const dx=east?11.8:10.0,dz=east?7.5:-5.4,angle=-Math.atan2(dz,dx)
   const count=east?5:4
   for(let i=0;i<count;i++){
    const t=(i+.5)/count
@@ -225,8 +225,242 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
   mesh.castShadow=mat!==bulbs
   scene.add(mesh)
  }
- return {lights,setTheme(i){
+
+ // --- Guardhouse transparent glass, interior furnishings & 4 security guards ---
+ const tex=(w,h,draw)=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h
+  draw(c.getContext('2d'),w,h)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+ }
+ const boothGroup=new T.Group();boothGroup.name='南门警务室 · 室内与保安'
+ const boothMat=new T.MeshStandardMaterial({color:0xffffff,emissive:0x242628,emissiveIntensity:1,roughness:.78})
+ const boothLed=new T.MeshStandardMaterial({color:0xffffff,emissive:0xf4f8ff,emissiveIntensity:.85,roughness:.25})
+ const glassMat=new T.MeshStandardMaterial({color:0xbce0f2,transparent:true,opacity:.22,roughness:.08,metalness:.18,depthWrite:false,side:T.DoubleSide})
+ const bBox=(w,h,d,col,x,y,z,ry=0,mat=boothMat)=>{
+  const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat===boothMat?new T.MeshStandardMaterial({color:col,emissive:0x242628,emissiveIntensity:.75,roughness:.72}):mat)
+  m.position.set(x,y,z);m.rotation.y=ry;m.receiveShadow=true;boothGroup.add(m);return m
+ }
+ const bCyl=(rt,rb,h,col,x,y,z,seg=12,mat)=>{
+  const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg),mat||new T.MeshStandardMaterial({color:col,emissive:0x242628,emissiveIntensity:.65,roughness:.62}))
+  m.position.set(x,y,z);boothGroup.add(m);return m
+ }
+ // Tiled ceramic floor + baseboard trim.
+ const tileMap=tex(256,256,(c,w,h)=>{
+  c.fillStyle='#e5e1d8';c.fillRect(0,0,w,h)
+  c.strokeStyle='#c7c2b8';c.lineWidth=3
+  for(let k=0;k<=w;k+=64){c.beginPath();c.moveTo(k,0);c.lineTo(k,h);c.stroke();c.beginPath();c.moveTo(0,k);c.lineTo(w,k);c.stroke()}
+ })
+ tileMap.wrapS=tileMap.wrapT=T.RepeatWrapping;tileMap.repeat.set(3,4)
+ const floorM=new T.Mesh(new T.PlaneGeometry(4.36,6.06).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:tileMap,emissive:0x2a2926,emissiveIntensity:.55,roughness:.48}))
+ floorM.position.set(74.40,.148,307.25);floorM.receiveShadow=true;boothGroup.add(floorM)
+ bBox(4.36,.10,.03,0x585e66,74.40,.19,304.235)
+ bBox(4.36,.10,.03,0x585e66,74.40,.19,310.265)
+ bBox(.03,.10,6.06,0x585e66,72.235,.19,307.25)
+ // Ceiling LED panel.
+ bBox(1.20,.04,.65,0xffffff,74.40,3.01,307.50,0,boothLed)
+ // L-shaped duty desk (oak top + white pedestals).
+ bBox(.82,.04,3.10,0xcfa878,76.13,.90,308.15)
+ bBox(.74,.74,.05,0xe6e7e4,76.13,.51,306.66)
+ bBox(.74,.74,.45,0xe6e7e4,76.13,.51,309.42)
+ bBox(.04,.70,2.72,0xdcded9,76.48,.51,308.05)
+ bBox(2.57,.04,.77,0xcfa878,74.435,.90,309.835)
+ bBox(.42,.74,.70,0xe6e7e4,73.38,.51,309.835)
+ bBox(2.10,.70,.04,0xdcded9,74.64,.51,310.17)
+ // Glowing dual CCTV surveillance monitors.
+ const cctvMap=tex(256,160,(c,w,h)=>{
+  c.fillStyle='#0c1a28';c.fillRect(0,0,w,h)
+  const cols=[['#2b4a5e','#486d53'],['#3a4e68','#5b5246']]
+  for(let r=0;r<2;r++)for(let k=0;k<2;k++){
+   const x=6+k*124,y=6+r*76
+   c.fillStyle=cols[r][k];c.fillRect(x,y,118,70)
+   c.strokeStyle='#7cc8ff';c.lineWidth=1.5;c.strokeRect(x,y,118,70)
+   c.fillStyle='#00000088';c.fillRect(x,y,54,15)
+   c.fillStyle='#e0f4ff';c.font='bold 10px sans-serif';c.fillText(`CAM 0${r*2+k+1}`,x+6,y+11)
+   c.fillStyle='#8cf5b0';c.beginPath();c.arc(x+108,y+10,3,0,7);c.fill()
+  }
+  c.fillStyle='#8cd6ff';c.font='9px monospace';c.fillText('2026-12-27  12:30:05',8,155)
+ })
+ const scrMat=new T.MeshStandardMaterial({map:cctvMap,emissiveMap:cctvMap,emissive:0xffffff,emissiveIntensity:.85,roughness:.2})
+ const addMon=(x,z,ry)=>{
+  bBox(.18,.02,.14,0x25282c,x,.93,z,ry)
+  bBox(.04,.16,.04,0x25282c,x,1.02,z,ry)
+  bBox(.56,.34,.035,0x1d2024,x,1.16,z,ry)
+  const sc=new T.Mesh(new T.PlaneGeometry(.51,.29),scrMat)
+  sc.position.set(x+Math.sin(ry)*.021,1.16,z+Math.cos(ry)*.021);sc.rotation.y=ry;boothGroup.add(sc)
+ }
+ addMon(76.12,307.40,-Math.PI/2+.50)
+ addMon(75.38,309.72,Math.PI-.55)
+ // Keyboard, mouse, visitor register logbook, pen cup & intercom.
+ bBox(.16,.02,.42,0x26292e,75.88,.93,308.12)
+ bBox(.06,.02,.09,0x26292e,75.88,.93,308.45)
+ bBox(.32,.025,.24,0xf4f0e4,76.30,.932,308.35,.12)
+ bBox(.28,.006,.20,0x43689a,76.30,.947,308.35,.12)
+ bCyl(.04,.036,.10,0x2b5080,76.22,.97,309.10,10)
+ bBox(.18,.09,.15,0x2c3036,75.95,.965,309.15,.2)
+ // Swivel office chair.
+ bCyl(.28,.28,.03,0x26292e,75.15,.18,308.25,10)
+ bCyl(.03,.03,.30,0x444950,75.15,.34,308.25,8)
+ bBox(.46,.07,.46,0x22262b,75.15,.50,308.25)
+ bBox(.07,.54,.44,0x22262b,74.93,.80,308.25)
+ // North back wall: gear locker, water dispenser, duty board & wall clock.
+ bBox(1.10,1.90,.50,0x9ca4ad,72.95,1.09,304.52)
+ bBox(.02,1.80,.02,0x555c63,72.95,1.09,304.775)
+ bBox(.04,.16,.03,0x40454a,72.86,1.09,304.79)
+ bBox(.04,.16,.03,0x40454a,73.04,1.09,304.79)
+ bBox(.34,1.00,.34,0xf1f3f5,73.98,.64,304.52)
+ bBox(.22,.20,.04,0x2a3138,73.98,.86,304.69)
+ bCyl(.135,.14,.44,0x6db9e8,73.98,1.36,304.52,14,new T.MeshStandardMaterial({color:0x6db9e8,transparent:true,opacity:.72,roughness:.18}))
+ bCyl(.045,.045,.08,0x2c6eb5,73.98,1.16,304.52,10)
+ const boardMap=tex(512,320,(c,w,h)=>{
+  c.fillStyle='#f8f9fa';c.fillRect(0,0,w,h)
+  c.fillStyle='#16356b';c.fillRect(0,0,w,64)
+  c.fillStyle='#ffffff';c.font='bold 34px "Microsoft YaHei",sans-serif';c.textAlign='center'
+  c.fillText('校园安保值班制度',w/2,44)
+  c.fillStyle='#1f2933';c.font='20px "Microsoft YaHei",sans-serif';c.textAlign='left'
+  ;['一、严格执行门卫值班登记制度','二、外来人员凭证件核验后入校','三、严禁携带危险物品进入校园','四、保持通讯畅通，定时巡查校园','五、值班电话：0794-821xxxx'].forEach((s,i)=>c.fillText(s,28,112+i*40))
+  c.strokeStyle='#16356b';c.lineWidth=8;c.strokeRect(4,4,w-8,h-8)
+ })
+ const dutyBoard=new T.Mesh(new T.PlaneGeometry(1.45,.95),new T.MeshStandardMaterial({map:boardMap,emissiveMap:boardMap,emissive:0xffffff,emissiveIntensity:.25,roughness:.6}))
+ dutyBoard.position.set(74.75,1.92,304.27);boothGroup.add(dutyBoard)
+ const clockMap=tex(128,128,(c,w,h)=>{
+  c.fillStyle='#24354f';c.beginPath();c.arc(64,64,60,0,7);c.fill()
+  c.fillStyle='#fffdf8';c.beginPath();c.arc(64,64,52,0,7);c.fill()
+  c.strokeStyle='#222';c.lineWidth=4;for(let i=0;i<12;i++){const a=i*Math.PI/6;c.beginPath();c.moveTo(64+40*Math.sin(a),64-40*Math.cos(a));c.lineTo(64+48*Math.sin(a),64-48*Math.cos(a));c.stroke()}
+  c.lineWidth=5;c.beginPath();c.moveTo(64,64);c.lineTo(64,34);c.stroke()
+  c.lineWidth=3.5;c.beginPath();c.moveTo(64,64);c.lineTo(86,64);c.stroke()
+ })
+ const wClock=new T.Mesh(new T.CircleGeometry(.22,20),new T.MeshStandardMaterial({map:clockMap,emissive:0x222222,emissiveIntensity:.5}))
+ wClock.position.set(75.85,2.38,304.27);boothGroup.add(wClock)
+ // West interior wall: fire extinguisher, 2 traffic cones & riot shield/fork rack.
+ bCyl(.085,.085,.50,0xc92a2a,72.48,.39,309.75,12)
+ bCyl(.03,.04,.08,0x222528,72.48,.68,309.75,8)
+ for(const cz of [308.9,309.3]){
+  bBox(.28,.03,.28,0xd95f1e,72.55,.155,cz)
+  bCyl(.025,.10,.46,0xf26419,72.55,.40,cz,10)
+  bCyl(.052,.072,.08,0xf8f9fa,72.55,.42,cz,10)
+ }
+ bBox(.06,.08,.90,0x4a525c,72.32,1.55,305.80)
+ const shield=new T.Mesh(new T.BoxGeometry(.03,.92,.54),new T.MeshStandardMaterial({color:0xa8d4f0,transparent:true,opacity:.48,roughness:.2}))
+ shield.position.set(72.38,1.10,305.58);boothGroup.add(shield)
+ bBox(.035,.10,.46,0x1d2228,72.40,1.25,305.58)
+ bCyl(.016,.016,1.65,0xcfd6de,72.38,1.02,306.10,8)
+ bBox(.03,.04,.24,0xcfd6de,72.38,1.86,306.10)
+ for(const dz of [-.11,.11])bBox(.03,.20,.03,0xcfd6de,72.38,1.95,306.10+dz)
+ // Exterior notice plaque above east service window ('进出校门  请自觉登记').
+ const plaqueMap=tex(512,128,(c,w,h)=>{
+  c.fillStyle='#ffffff';c.fillRect(0,0,w,h)
+  c.strokeStyle='#b82924';c.lineWidth=10;c.strokeRect(5,5,w-10,h-10)
+  c.fillStyle='#b82924';c.font='bold 42px "Microsoft YaHei",sans-serif';c.textAlign='center';c.textBaseline='middle'
+  c.fillText('进出校门  请自觉登记',w/2,h/2+2)
+ })
+ const plaque=new T.Mesh(new T.PlaneGeometry(1.52,.34),new T.MeshStandardMaterial({map:plaqueMap,roughness:.45}))
+ plaque.rotation.y=Math.PI/2;plaque.position.set(76.925,2.725,308.1);boothGroup.add(plaque)
+ // Transparent glass panes & slim sliding sash rails.
+ const pane=(w,h,x,y,z,ry=0)=>{
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),glassMat)
+  m.position.set(x,y,z);m.rotation.y=ry;m.renderOrder=2;boothGroup.add(m)
+ }
+ pane(3.00,1.30,74.40,1.83,310.42,0)
+ pane(1.20,1.27,76.70,1.815,307.30,Math.PI/2)
+ pane(1.20,1.27,76.70,1.815,308.90,Math.PI/2)
+ pane(1.80,1.17,72.10,1.835,307.60,Math.PI/2)
+ for(const sz of [307.90,308.30])bBox(.045,1.27,.035,0xf2f4f7,76.70,1.815,sz)
+ scene.add(boothGroup)
+
+ // 4 Security Guards (1 seated duty inside, 3 standing at gate entrances).
+ const gShade=tex(64,64,(c)=>{
+  const g=c.createRadialGradient(32,32,0,32,32,32)
+  g.addColorStop(0,'#18132599');g.addColorStop(1,'#18132500');c.fillStyle=g;c.fillRect(0,0,64,64)
+ })
+ const gShadeMat=new T.MeshBasicMaterial({map:gShade,transparent:true,depthWrite:false})
+ const gMats=new Map(),gBox=new T.BoxGeometry(1,1,1),gSph=new T.SphereGeometry(1,14,10),gCyl=new T.CylinderGeometry(1,1,1,10)
+ const gMat=(c,r=.72)=>{const k=c+'|'+r;if(!gMats.has(k))gMats.set(k,new T.MeshStandardMaterial({color:c,roughness:r}));return gMats.get(k)}
+ const guardAnims=[]
+ function makeGuard(x,y,z,yaw,{seated=false,vest=false,phase=0}={}){
+  const root=new T.Group();root.position.set(x,y,z);root.rotation.y=yaw
+  const add=(p,geo,c,px,py,pz,sx,sy,sz,r=.72)=>{
+   const m=new T.Mesh(geo,gMat(c,r));m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.castShadow=!seated;m.receiveShadow=true;p.add(m);return m
+  }
+  const navy=0x182234,shirt=vest?0x1c2f4f:0x5c8ec4,skin=0xebb892,dark=0x181a1e,goldC=0xe6b84c,lime=0xd4e83a,band=0xc92a2a
+  const hip=seated?.50:.88
+  const chest=new T.Group();chest.position.set(0,hip,0);root.add(chest)
+  // Pelvis & torso.
+  add(chest,gBox,navy,0,.02,0,.32,.14,.21)
+  add(chest,gBox,shirt,0,.28,0,.35,.42,.22)
+  add(chest,gBox,dark,0,.09,0,.34,.055,.23,.45)
+  add(chest,gBox,0xcfd6de,0,.09,-.118,.06,.045,.015,.3)
+  add(chest,gBox,dark,.15,.11,-.05,.045,.11,.06,.5) // waist radio
+  // Collar, tie, chest badge, shoulder epaulettes & red duty armband.
+  add(chest,gBox,0xffffff,0,.50,-.02,.15,.04,.16)
+  add(chest,gBox,navy,0,.36,-.115,.045,.24,.02)
+  add(chest,gBox,goldC,-.09,.38,-.116,.045,.045,.012,.35)
+  for(const s of [-1,1])add(chest,gBox,goldC,s*.14,.495,0,.07,.018,.08,.35)
+  if(vest){
+   add(chest,gBox,lime,0,.26,0,.375,.36,.24,.55)
+   for(const ry of [.19,.33])add(chest,gBox,0xeef2f5,0,ry,0,.382,.038,.246,.22)
+  }
+  add(chest,gBox,band,-.225,.33,0,.02,.08,.11)
+  // Arms.
+  for(const s of [-1,1]){
+   const arm=new T.Group();arm.position.set(s*.215,.44,0);chest.add(arm)
+   if(seated){
+    arm.rotation.x=.55
+    add(arm,gCyl,shirt,0,-.15,0,.052,.28,.052)
+    add(arm,gSph,skin,0,-.29,-.02,.042,.042,.042)
+   }else{
+    arm.rotation.z=s*.07
+    add(arm,gCyl,shirt,0,-.18,0,.052,.36,.052)
+    add(arm,gCyl,shirt,0,-.41,-.02,.045,.22,.045)
+    add(arm,gSph,skin,0,-.53,-.03,.042,.044,.042)
+   }
+  }
+  // Legs & boots.
+  for(const s of [-1,1]){
+   if(seated){
+    add(root,gCyl,navy,s*.10,hip-.02,-.20,.068,.38,.068).rotation.x=Math.PI/2
+    add(root,gCyl,navy,s*.10,.26,-.36,.058,.40,.058)
+    add(root,gBox,dark,s*.10,.06,-.42,.10,.09,.22,.42)
+   }else{
+    add(root,gCyl,navy,s*.10,hip*.72,0,.072,.44,.072)
+    add(root,gCyl,navy,s*.10,hip*.26,0,.058,.42,.058)
+    add(root,gBox,dark,s*.10,.045,-.05,.10,.09,.22,.42)
+   }
+  }
+  // Head & peaked security cap.
+  const head=new T.Group();head.position.set(0,.62,0);chest.add(head)
+  add(head,gCyl,skin,0,-.09,0,.058,.12,.058)
+  add(head,gSph,skin,0,.03,0,.105,.122,.108)
+  add(head,gSph,0x231e1b,0,.06,.02,.108,.095,.105)
+  for(const s of [-1,1])add(head,gSph,0x1d1714,s*.038,.03,-.101,.011,.011,.008)
+  add(head,gBox,0xc27b68,0,-.03,-.102,.038,.009,.01)
+  // Peaked cap.
+  add(head,gCyl,0x182742,0,.115,0,.112,.065,.118)
+  add(head,gCyl,0x182742,0,.145,-.005,.128,.032,.135)
+  add(head,gCyl,goldC,0,.098,0,.114,.014,.12,.35)
+  add(head,gBox,dark,0,.085,-.128,.15,.018,.09,.25) // glossy visor
+  add(head,gSph,goldC,0,.122,-.122,.024,.024,.01,.28) // cap badge
+  if(!seated){
+   const sh=new T.Mesh(new T.PlaneGeometry(.76,.76).rotateX(-Math.PI/2),gShadeMat)
+   sh.position.set(0,.012,0);root.add(sh)
+   block(x,z,.55,.55,1.8)
+  }
+  scene.add(root)
+  guardAnims.push({head,chest,hip,phase})
+ }
+ makeGuard(75.20,.14,308.25,-Math.PI/2-.10,{seated:true,vest:false,phase:0})
+ makeGuard(78.95,.08,309.55,Math.PI+.22,{seated:false,vest:false,phase:1.7})
+ makeGuard(90.6,.04,309.3,Math.PI-.28,{seated:false,vest:true,phase:3.1})
+ makeGuard(116.9,.04,309.3,Math.PI+.25,{seated:false,vest:true,phase:4.6})
+
+ return {lights,update(t){
+  for(const g of guardAnims){
+   g.head.rotation.y=Math.sin(t*.42+g.phase)*.16
+   g.chest.position.y=g.hip+Math.sin(t*1.6+g.phase)*.005
+  }
+ },setTheme(i){
   bulbs.emissiveIntensity=[0,.65,2][i]
+  boothLed.emissiveIntensity=[.85,1.35,1.9][i]
+  boothMat.emissiveIntensity=[.55,.85,1.25][i]
   stone.emissive.set(0x391c12)
   stone.emissiveIntensity=[0,.27,.78][i]
  }}

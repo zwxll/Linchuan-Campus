@@ -8,7 +8,7 @@ const fs=require('fs'),{chromium}=require('playwright-core')
   for(const [id,floor,num,x0,x1,,,level,front,negZ] of plan.classrooms){
    const y=level||.3,back=x0+x1-front
    for(const door of [front,back]){
-    const z=-negZ-(door-front)*1.5/86.5
+    const z=-negZ-(door-front)*1.5/103.8
     for(const offset of [-.5,0,.5]){
      focus.set(door+offset,y,z+1.15)
      for(let i=0;i<50;i++)move(0,-.055)
@@ -19,7 +19,7 @@ const fs=require('fs'),{chromium}=require('playwright-core')
      if(focus.z<z+.85)failures.push([id,floor,num,door,'out'])
     }
    }
-   const x=(x0+x1)/2,z=-negZ-(x-front)*1.5/86.5
+   const x=(x0+x1)/2,z=-negZ-(x-front)*1.5/103.8
    focus.set(x,y,z+1.2);move(0,-2)
    if(focus.z<z+.53)failures.push([id,floor,num,'wall'])
    const limited=clearDistance(new V(x,y+1.34,z-.75),new V(0,0,1),4.85)

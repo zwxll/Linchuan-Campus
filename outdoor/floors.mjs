@@ -1,7 +1,7 @@
 // Index only floor finishes and low steps. Roofs, furniture and walls must
 // never create a path through a blocked cell in the navigation mask.
 const finishes=new Set('道路 铺装 场地 草坪 庭院草坪 庭院路缘 溪岸毛石 米白石材 教室地砖 若士楼地砖 运动地胶 篮球地胶 羽球蓝 跑道 球场红底 球场绿内 网球蓝底 网球青内 广场石 食堂浅灰砖 广场暖红砖 广场蓝石条 广场白石 桥面青砖 信息台阶灰 食堂红台阶'.split(' '))
-for(const name of '跑道塑胶红 足球深绿草 足球浅绿草 北门水泥广场 南场红胶 北广场沥青道 南门沥青道路 庭院风化水泥 南场水泥 南场绿胶 庭院深灰步道 青少林荫道 北门旧水泥 东侧混凝土大道 广场深灰嵌边 溪岸砖坪 东侧红砖步道 路缘绿地 行政前庭砖 本初楼前庭砖 庭院北绿带 西楼灰砖 食堂西道 操场周边绿坪 楼间沥青道路 东侧绿带草坪 行政青砖 球场白线 本初楼暖褐台阶 行政东路缘 行政东草坪 跳远沙坑 青少路缘 北湖红砖岸 北门侧石灰'.split(' '))finishes.add(name)
+for(const name of '跑道塑胶红 足球深绿草 足球浅绿草 北门水泥广场 南场红胶 北广场沥青道 南门沥青道路 庭院风化水泥 南场水泥 南场绿胶 庭院深灰步道 青少林荫道 北门旧水泥 西侧水泥路 南场花砖 东侧混凝土大道 广场深灰嵌边 溪岸砖坪 东侧红砖步道 路缘绿地 行政前庭砖 本初楼前庭砖 庭院北绿带 西楼灰砖 食堂西道 操场周边绿坪 楼间沥青道路 东侧绿带草坪 行政青砖 球场白线 本初楼暖褐台阶 行政东路缘 行政东草坪 跳远沙坑 青少路缘 北湖红砖岸 北门侧石灰'.split(' '))finishes.add(name)
 const cell=x=>Math.floor(x/4)
 const key=(i,j)=>i+1024*j
 function index(items,bounds){
@@ -53,11 +53,16 @@ export function walkFloors(grid,decks,ground,roofAt){
      (x>=221.5&&x<=234.5&&z>=230&&z<296)||(x>=181&&x<=189&&z>=285&&z<296)||
      (x>=145&&x<=198&&z>=213.5&&z<222.5)||
      (x>184&&x<200.5&&z>266&&z<276.5))return 0
-  const u=Math.round((x+280)*2),v=Math.round((z+170)*2)
-  const q=u<0||v<0||u>=1120||v>=1100?255:grid[v*1120+u]
+  const u=Math.round((x+280)*2),v=Math.round((z+300)*2)
+  const q=u<0||v<0||u>=1120||v>=1360?255:grid[v*1120+u]
   return q===255?null:q/20
  }
  function surfaceAt(x,z,curY,tread=false){
+  if(x>=200.4&&x<=204.7&&z>=221.5&&z<230)return ground(x,z,0)
+  if(x>198.3&&x<200.4&&z>=221.5&&z<229.8){
+   const run=z-221.5
+   return .09+.17*(run>=8?18:9*Math.floor(run/4)+Math.min(9,1+Math.floor(run%4/.3)))
+  }
   // The walk mask stores only one elevation. Retain the upper foyer over the open garage.
   if(curY<.72&&((x>=145&&x<=199&&z>=222&&z<=268)||
     (x>=144&&x<=200.5&&z>=268&&z<=285)||(x>=195.5&&x<=222&&z>=230&&z<=296)))return ground(x,z,0)

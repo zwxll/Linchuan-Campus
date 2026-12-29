@@ -511,3 +511,10 @@ body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,10
  #seasonMenu .scheduleTitle{margin-bottom:3px}
  #snowIntensity{height:19px;margin-bottom:2px}
 }
+
+#lessonTalk:not([hidden]){display:flex;position:absolute;z-index:6;top:24%;left:50%;transform:translateX(-50%);width:min(390px,90%);padding:16px;gap:8px;flex-direction:column;border-radius:18px;background:#fffef8fa;pointer-events:auto}
+#lessonTalk strong{line-height:1.6;font-size:15px;padding:4px 8px}
+#lessonTalk button{background:#e3eee7;color:#16483f;min-height:34px;border-radius:10px}
+#lessonTalk button:last-child{background:transparent}
+#lessonTalk[hidden]{display:none}
+@media(max-width:740px){#ui #roomBar:not([hidden]){display:grid;grid-template-columns:repeat(6,1fr);width:auto}}

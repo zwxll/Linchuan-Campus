@@ -55,14 +55,14 @@ function fasciaSignTex(){
  },8)
 }
 
-function roundEntrySignTex(){
+function roundEntrySignTex(label='入口'){
  return tex(256,256,(ctx,w,h)=>{
   ctx.clearRect(0,0,w,h)
   ctx.beginPath();ctx.arc(128,128,120,0,Math.PI*2);ctx.fillStyle='#ffffff';ctx.fill()
   ctx.beginPath();ctx.arc(128,128,108,0,Math.PI*2);ctx.fillStyle='#1659b0';ctx.fill()
   ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle'
   ctx.font='bold 88px "Microsoft YaHei",sans-serif'
-  ctx.fillText('入口',128,132)
+  ctx.fillText(label,128,132)
  })
 }
 
@@ -167,7 +167,7 @@ function curvedRibbonGeo(pts,y0,y1){
  return g
 }
 
-export function buildEastGate(scene,pillars){
+export function buildEastGate(scene,pillars,cement){
  const group=new T.Group()
  group.name='east_gate_detail'
  const bodyMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.78})
@@ -202,10 +202,10 @@ export function buildEastGate(scene,pillars){
 
  // 1. Continuous concrete threshold apron covering the gate/booth zone (receiveShadow only, zero shadow-acne/Z-fighting).
  const apron=new T.Mesh(
-  new T.BoxGeometry(11.0,.016,34.8),
-  new T.MeshStandardMaterial({color:0xc2c3be,roughness:.88,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+  new T.BoxGeometry(10.25,.016,34.8).translate(238.875,.040,34.5),
+  cement
  )
- apron.position.set(238.5,.040,34.5);apron.receiveShadow=true;apron.castShadow=false;group.add(apron)
+ apron.receiveShadow=true;apron.castShadow=false;group.add(apron)
  // North red-brick connector wall joining campus_railings (z=6.0) to police booth (z=17.4).
  brickWall(240.0,11.7,0.48,11.4,2.40)
  box(240.0,2.46,11.7,0.58,0.12,11.5,0x63676c)
@@ -326,23 +326,78 @@ export function buildEastGate(scene,pillars){
  block(240.1,29.55,1.12,1.12,3.6)
 
  // 4. Central wide vehicular driveway (x=240..259.6, z=30.2..50.9).
- // Background electric telescoping gate wings (leave z=35.0..44.8 wide open for walking!).
- for(const [z0,z1] of [[30.2,35.0],[44.8,50.7]]){
-  const zc=(z0+z1)/2,span=z1-z0
-  for(const y of [.24,.96,1.68])box(240.0,y,zc,.12,.06,span,0x454f5a,metalMat)
-  for(let z=z0+.18;z<=z1-.12;z+=.26)box(240.0,.96,z,.045,1.50,.05,0x505b66,metalMat)
-  const nb=Math.max(3,Math.round(span/1.1)),bw=span/nb
-  for(let i=0;i<nb;i++){
-   const a=z0+i*bw,b=a+bw
-   const len=Math.hypot(bw,1.34),ang=Math.atan2(1.34,bw)
-   for(const s of [-1,1]){
-    const g=new T.BoxGeometry(.035,.035,len)
-    g.rotateX(s*ang)
-    put(g,0x64707d,240.0,.96,(a+b)/2,metalMat)
-   }
+ // Campus-facing service windows and recessed steel door.
+ box(235.69,1.2,19,.16,2.34,1.15,0xbcc3ca)
+ box(235.58,1.16,19,.07,2.16,.98,0x545d64)
+ box(235.49,1.18,19.31,.09,.36,.04,0xe2e5e7)
+ box(235.35,2.54,19,1.15,.16,1.82,0x204579)
+ box(235.66,1.86,21.12,.15,1.61,1.94,0x283541)
+ for(let j=0;j<11;j++)box(235.55,1.86,20.19+j*.186,.05,1.61,.03,0xb3bbbd)
+ for(const y of [1.08,1.94,2.63])box(235.55,y,21.12,.045,.04,1.96,0xc6cdce)
+ for(let i=0;i<10;i++){
+  const a=2.02+i*.11
+  for(const [r,y,h,c] of [[3.47,1.86,1.6,0x25343f],[3.53,1.86,1.62,0xb7bcbd],[3.55,2.18,.035,0xb7bcbd]]){
+   const g=new T.BoxGeometry(.05,h,r===3.53?.028:.40)
+   g.rotateY(-a)
+   put(g,c,cx+r*Math.cos(a),y,cz+r*Math.sin(a),metalMat)
   }
-  box(240.0,.96,z1-.16,.28,1.82,.30,0x2f363d,metalMat)
  }
+ const insideSign=new T.Mesh(new T.PlaneGeometry(4.86,.69),signMesh.material)
+ insideSign.rotation.y=-Math.PI/2
+ insideSign.position.set(cx-R-.57,3.63,19.95)
+ group.add(insideSign)
+ for(let i=0;i<4;i++){
+  const z=20.4+i*.62
+  box(234.86,.09,z,.41,.085,.41,0xc63622)
+  put(new T.CylinderGeometry(.048,.17,.69,12),0xec4921,234.86,.47,z)
+  put(new T.CylinderGeometry(.085,.112,.14,12),0xf6f3e3,234.86,.53,z)
+ }
+
+ // Flared driveway from the plaza to the sliding gate.
+ const drive=new T.Shape()
+ drive.moveTo(183,-38.85)
+ for(const [x,z] of [[218,38.85],[231,27],[240,27],[240,51],[232,51],[218,45.05],[183,45.05]])drive.lineTo(x,-z)
+ drive.closePath()
+ const concrete=new T.Mesh(extrudeWorld(drive,.051,.066),cement)
+ concrete.receiveShadow=true
+ group.add(concrete)
+ for(let x=184;x<230;x+=4)box(x,.078,42,2.12,.012,.115,0xf1c245)
+ for(const [s,z] of [[1,40.46],[-1,43.54]]){
+  box(209,.08,z,3.8,.014,.20,0xf7f6ee)
+  for(const d of [-1,1]){
+   const arm=new T.BoxGeometry(1.37,.016,.20)
+   arm.rotateY(d*s*.53)
+   put(arm,0xf7f6ee,209+s*1.34,.082,z+d*.32)
+  }
+ }
+ for(let j=0;j<16;j++)box(222,.097,38.25+j*.5,.41,.07,.495,j%2?0xf1bf29:0x303237)
+ for(const x of [214.2,217.8])box(x,.18,47.3,.43,.33,.57,0xaaa89f)
+ box(216,.40,47.3,4.6,.16,.66,0xbabbb4)
+ block(216,47.3,4.6,.66,.5)
+ for(const [x,z] of [[228,31],[233,50]]){
+  cyl(x,3.14,z,.072,6.28,0xe3e6ea)
+  cyl(x,.47,z,.13,.94,0x335884)
+  box(x-.46,6.23,z,1.06,.085,.085,0xc9ced0)
+  box(x-.9,6.19,z,.66,.14,.32,0xe3e7e9)
+  box(x-.9,6.10,z,.54,.055,.26,0xfff3cf)
+  block(x,z,.23,.23)
+ }
+ for(const [z0,z1] of [[30.1,34.3],[43.55,57]]){
+  const mid=(z0+z1)/2,len=z1-z0
+  const gx=z0<35?240:239.24
+  const steel=z0<35?0xe6e9e8:0x242d35
+  const height=z0<35?1.14:1.97
+  for(const y of [.18,height*.54,height])box(gx,y,mid,.14,.088,len,steel,metalMat)
+  for(let z=z0;z<z1;z+=.145)box(gx,height/2+.09,z,.054,height-.18,.038,steel,metalMat)
+  for(let z=z0+.09;z<z1;z+=1.82){
+   box(gx,height/2+.09,z,.16,height-.1,.115,steel,metalMat)
+   const wheel=new T.CylinderGeometry(.115,.115,.13,12)
+   wheel.rotateZ(Math.PI/2)
+   put(wheel,0x202329,gx,.119,z)
+  }
+  block(gx,mid,.2,len,height)
+ }
+ block(240,27.45,.12,3,2)
  // White license-plate/barrier column (道闸机) + yellow/black island + red/white arm.
  for(let i=0;i<4;i++)box(243.65,.11,40.5+i*.32,.68,.22,.32,i%2?0x23262b:0xf0c928)
  box(243.65,.92,41.0,.42,1.42,.36,0xf4f5f2)
@@ -378,13 +433,18 @@ export function buildEastGate(scene,pillars){
  mountDoubleSign(252.8,2.92,36.0,new T.CircleGeometry(.34,24),roundEntrySignTex())
  mountDoubleSign(252.8,2.14,36.0,new T.PlaneGeometry(.44,.70),rectEntrySignTex())
 
+ cyl(237.8,1.36,38.2,.04,2.72,0xa5afb9)
+ mountDoubleSign(237.8,2.58,38.2,new T.CircleGeometry(.32,24),roundEntrySignTex('出口'))
+ for(const z of [33.8,38.2])block(246.98,z,10.85,.09,1.1)
+ block(243.65,38.4,.1,4.65,1)
+ block(246.8,46.52,.52,5.46,1.1)
  // Red 禁止驶入 sign pole on south side near wall.
  cyl(241.8,1.32,48.4,.038,2.64,0xa1a8b0,8)
  mountDoubleSign(241.8,2.42,48.4,new T.CircleGeometry(.29,24),noEntrySignTex())
 
  // Yellow-and-black folding metal saw-horse roadblocks (黄色防撞拒马) aligned N-S parallel to gate/boom barrier (Photo 4).
  for(let r=0;r<3;r++){
-  const rx=246.8,rz=42.2+r*1.82
+  const rx=246.8,rz=44.7+r*1.82
   const frameG=new T.Group();frameG.position.set(rx,0,rz);frameG.rotation.y=Math.PI/2
   const yMat=new T.MeshStandardMaterial({color:0xf2c629,metalness:.25,roughness:.4})
   const bMat=new T.MeshStandardMaterial({color:0x22252a,roughness:.6})
@@ -413,6 +473,21 @@ export function buildEastGate(scene,pillars){
  arrowHead.moveTo(0,0);arrowHead.lineTo(1.15,.58);arrowHead.lineTo(1.15,-.58);arrowHead.closePath()
  put(extrudeWorld(arrowHead,.042,.054,1),0xf1f2ed,250.9,0,42.3)
 
+ // Monitor pole, paired waste bins and planting at the edges of the apron.
+ cyl(238,2.45,49.5,.085,4.9,0xc4cace)
+ box(238,4.76,48.86,.1,.09,1.4,0xd8dddf)
+ for(const s of [-1,1]){
+  box(238+.2*s,4.82,48.23,.4,.16,.18,0xe8ecee)
+  box(238+.41*s,4.82,48.23,.04,.12,.13,0x263340)
+  box(234,.58,55+s*.27,.5,1.04,.49,0x465564)
+  box(233.74,.51,55+s*.27,.04,.72,.44,0xb3bbbf)
+ }
+ box(234,1.21,55,.69,.12,1.2,0x242b36)
+ block(234,55,.66,1.2,1.3)
+ for(const [x,z] of [[229,23.8],[231,22.3],[229,52],[226,51]]){
+  put(new T.DodecahedronGeometry(1.04,1).scale(1.22,.74,1),0x466337,x,.67,z)
+  block(x,z,1.65,1.55,1.32)
+ }
  // Street-curb silver/yellow-banded anti-collision bollards along 才都大道.
  for(let z=27.5;z<=52.8;z+=1.95){
   cyl(259.6,.31,z,.11,.62,0xd3d8de,12)

@@ -1,3 +1,5 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {lesson} from './lesson.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -278,40 +280,44 @@ function makeBannerTex(){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function corridorFinish(floor){
- const c=document.createElement('canvas');c.width=3072;c.height=960
+function corridorFinish(surface){
+ const c=document.createElement('canvas'),scale=surface==='rail'?160:320
+ c.width=9.6*scale;c.height=3*scale
  const x=c.getContext('2d')
- x.scale(320,320)
- if(floor){
-  x.fillStyle='#c4bfb4';x.fillRect(0,0,9.60,3)
-  for(let i=0;i<95000;i++){
-   x.fillStyle=i%2?'#51453c44':'#fffcef88'
+ x.scale(scale,scale)
+ if(surface==='floor'){
+  x.fillStyle='#999a98';x.fillRect(0,0,9.60,3)
+  for(let i=0;i<390000;i++){
+   x.fillStyle=i%2?'#27262a54':'#fafafa77'
    x.fillRect(Math.random()*9.60,Math.random()*3,.006,.006)
   }
   x.fillStyle='#615f5b'
-  for(const v of [0,2.53])x.fillRect(0,v,9.60,.13)
-  for(const u of [0,4.80])x.fillRect(u,0,.10,2.6)
+  for(const v of [.14,2.73])x.fillRect(0,v,9.60,.13)
+  for(const u of [0,4.80])x.fillRect(u,0,.065,3)
   x.fillStyle='#837c7355'
   for(let i=0;i<12;i++)x.fillRect(i*.8,0,.006,3)
   for(let i=1;i<=3;i++)x.fillRect(0,i*.8,9.60,.006)
  }else{
-  x.fillStyle='#fff9ed';x.fillRect(0,0,9.60,3)
-  x.fillStyle='#aca89f';x.fillRect(0,1.5,9.60,1.5)
+  x.fillStyle='#efefeb';x.fillRect(0,0,9.60,3)
+  x.fillStyle='#b0afa9';x.fillRect(0,1.5,9.60,1.5)
   for(let i=0;i<25;i++)for(let j=0;j<4;j++){
    x.fillStyle=j%2?'#fafaf6':'#f6f6f1';x.fillRect(.4*i,1.51+.375*j,.394,.369)
   }
-  for(const u of [1.25,8.35])x.clearRect(u-.67,.10,1.34,3)
-  for(const u of [3.25,6.35])x.clearRect(u-.80,.10,1.60,1.99)
-  x.textAlign='center';x.fillStyle='#252326';x.font='.155px KaiTi,serif'
-  for(const [u,line] of [[2.26,'今朝勤学苦'],[2.02,'明日跃龙门']])
-   Array.from(line).forEach((s,i)=>x.fillText(s,u,.47+i*.2+(u<2.15?.20:0)))
-  x.fillStyle='#982d2b'
-  for(const [i,s] of ['拼搏','努力','奋斗','前进'].entries())x.fillText(s,4.80,.55+.18*i)
-  x.fillStyle='#21473e';x.fillRect(4.57,1.21,.46,.18)
-  x.fillStyle='white';x.font='.105px sans-serif';x.fillText('出口 →',4.80,1.34)
+  x.fillStyle='#494846';x.fillRect(0,2.94,9.6,.06)
+  if(surface==='wall'){
+   for(const u of [1.25,8.35])x.clearRect(u-.67,.10,1.34,3)
+   for(const u of [3.25,6.35])x.clearRect(u-.80,.10,1.60,1.99)
+   x.textAlign='center';x.fillStyle='#252326';x.font='.155px KaiTi,serif'
+   for(const [u,line] of [[2.26,'今朝勤学苦'],[2.02,'明日跃龙门']])
+    Array.from(line).forEach((s,i)=>x.fillText(s,u,.47+i*.2+(u<2.15?.20:0)))
+   x.fillStyle='#982d2b'
+   for(const [i,s] of ['拼搏','努力','奋斗','前进'].entries())x.fillText(s,4.80,.55+.18*i)
+   x.fillStyle='#21473e';x.fillRect(4.57,1.21,.46,.18)
+   x.fillStyle='white';x.font='.105px sans-serif';x.fillText('出口 →',4.80,1.34)
+  }
  }
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return new T.MeshLambertMaterial({map,alphaTest:.5})
+ return new T.MeshStandardMaterial({map,alphaTest:.5,roughness:surface==='floor'?.38:.45})
 }
 
 function makePlaqueAtlas(){
@@ -371,15 +377,49 @@ function makeAcFrontTex(display='25°'){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
-function makeBookEdgeTex(){
- const c=document.createElement('canvas');c.width=128;c.height=64
- const x=c.getContext('2d')
- x.fillStyle='#e8e3d8';x.fillRect(0,0,128,64)
- for(let y=0;y<64;y+=5){
-  x.fillStyle=y%10?'#dad3c4':'#f2eee5';x.fillRect(0,y,128,4)
-  if(y%15===0){x.fillStyle='#5c7b9e';x.fillRect(0,y,128,2)}
+function deskPrint(subject,color){
+ const c=document.createElement('canvas')
+ c.width=512;c.height=768
+ const ctx=c.getContext('2d')
+ ctx.fillStyle='#f8f4e7';ctx.fillRect(0,0,512,768)
+ if(subject){
+  ctx.fillStyle=color;ctx.fillRect(0,0,512,640)
+  ctx.fillStyle='#ffffff20';ctx.fillRect(14,0,6,640)
+  ctx.fillStyle='#fff9eb';ctx.font='26px sans-serif';ctx.fillText('普通高中教科书',54,72)
+  ctx.font='bold 92px serif';ctx.fillText(subject,54,199)
+  ctx.font='30px sans-serif';ctx.fillText('必修 · 第一册',58,258)
+  ctx.strokeStyle='#fff3c7';ctx.lineWidth=6
+  for(let i=0;i<6;i++){
+   ctx.beginPath();ctx.ellipse(306,450,156,64,i*Math.PI/6,0,Math.PI*2);ctx.stroke()
+  }
+  ctx.fillStyle='#0003';ctx.fillRect(0,585,512,55)
+  ctx.fillStyle=color;ctx.fillRect(0,640,512,12);ctx.fillRect(0,753,512,15)
+  ctx.fillStyle='#b9ad96';for(let y=663;y<752;y+=13)ctx.fillRect(0,y,512,3)
+ }else{
+  ctx.fillStyle='#d2c9b9';ctx.fillRect(252,0,8,640)
+  for(const x of [20,276]){
+   ctx.fillStyle='#345778';ctx.font='bold 23px serif'
+   ctx.fillText(x===20?'函数与图象':'课堂练习',x,51)
+   for(let i=0;i<19;i++){
+    ctx.fillStyle=i%5?'#9d9b91':'#566582'
+    ctx.fillRect(x,78+i*28,i%5?210:145,3)
+   }
+  }
+  ctx.fillStyle='#f8f4e7';ctx.fillRect(35,225,180,124)
+  ctx.strokeStyle='#345778';ctx.lineWidth=3;ctx.beginPath()
+  ctx.moveTo(40,297);ctx.lineTo(206,297);ctx.moveTo(120,229);ctx.lineTo(120,348)
+  ctx.moveTo(54,237);ctx.quadraticCurveTo(120,438,186,237);ctx.stroke()
  }
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+ const geo=boxGeo(subject?.181:.30,1,subject?.252:.242)
+ const uv=geo.attributes.uv
+ for(let i=0;i<uv.count;i++){
+  const v=uv.getY(i)
+  uv.setY(i,i>=8&&i<12?1/6+v*5/6:.002+v*.162)
+  if(subject&&i>=4&&i<8)uv.setY(i,.86+v*.02)
+ }
+ geo.rotateY(-Math.PI/2)
+ return {geo,mat:new T.MeshLambertMaterial({map})}
 }
 
 function makeWindowTex(){
@@ -402,22 +442,65 @@ function makeWindowTex(){
 }
 
 function makeTransomTex(){
- const c=document.createElement('canvas');c.width=256;c.height=128
+ const c=document.createElement('canvas');c.width=384;c.height=192
  const x=c.getContext('2d')
- const g=x.createLinearGradient(0,0,256,128)
- g.addColorStop(0,'rgba(192,222,240,0.32)')
- g.addColorStop(.5,'rgba(244,251,255,0.44)')
- g.addColorStop(1,'rgba(182,214,232,0.26)')
- x.fillStyle=g;x.fillRect(0,0,256,128)
- x.fillStyle='#9ca3a9'
- x.fillRect(0,0,256,10);x.fillRect(0,118,256,10)
- x.fillRect(0,0,10,128);x.fillRect(246,0,10,128)
- x.strokeStyle='#b09f88';x.lineWidth=3;x.beginPath()
- for(let u=8;u<=248;u+=20){
-  x.moveTo(u,120);x.lineTo(u,67)
-  for(const d of [-1,1]){x.moveTo(u,67);x.lineTo(u+d*40,9)}
+ // Dark glazed interior backing with subtle glass sheen (Fig 4).
+ const g=x.createLinearGradient(0,0,384,192)
+ g.addColorStop(0,'rgba(24,30,34,0.82)')
+ g.addColorStop(.45,'rgba(44,54,60,0.74)')
+ g.addColorStop(1,'rgba(20,25,28,0.86)')
+ x.fillStyle=g;x.fillRect(0,0,384,192)
+ // Lower horizontal grille band + upper 65% dense 45-degree diamond security lattice (菱形防盗窗花).
+ const splitY=128
+ x.save()
+ x.beginPath();x.rect(12,12,360,splitY-12);x.clip()
+ const drawLattice=(color,lw,ox=0,oy=0)=>{
+  x.strokeStyle=color;x.lineWidth=lw;x.beginPath()
+  for(let u=-160;u<=544;u+=28){
+   x.moveTo(u+ox,12+oy);x.lineTo(u+116+ox,splitY+oy)
+   x.moveTo(u+ox,splitY+oy);x.lineTo(u+116+ox,12+oy)
+  }
+  x.stroke()
  }
- x.moveTo(8,94);x.lineTo(248,94);x.stroke()
+ drawLattice('#443c34',5.5,1,1)
+ drawLattice('#827668',3.0,0,0)
+ x.restore()
+ // Lower band horizontal rail + vertical bars.
+ x.fillStyle='#443c34';x.fillRect(12,splitY-3,360,7)
+ x.fillStyle='#726658';x.fillRect(12,splitY-2,360,4)
+ x.strokeStyle='#443c34';x.lineWidth=4.5;x.beginPath()
+ for(let u=28;u<372;u+=28){x.moveTo(u+1,splitY);x.lineTo(u+1,180)}
+ x.stroke()
+ x.strokeStyle='#827668';x.lineWidth=2.5;x.beginPath()
+ for(let u=28;u<372;u+=28){x.moveTo(u,splitY);x.lineTo(u,180)}
+ x.moveTo(12,154);x.lineTo(372,154);x.stroke()
+ // Recessed dark-taupe outer frame.
+ x.fillStyle='#5a5045'
+ x.fillRect(0,0,384,12);x.fillRect(0,180,384,12)
+ x.fillRect(0,0,12,192);x.fillRect(372,0,12,192)
+ x.strokeStyle='#3d352d';x.lineWidth=2;x.strokeRect(12,12,360,168)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
+}
+
+function makeDoorLeafTex(){
+ const c=document.createElement('canvas');c.width=256;c.height=512
+ const x=c.getContext('2d')
+ x.fillStyle='#9e917e';x.fillRect(0,0,256,512)
+ // Subtle vertical wood / matte painted-steel grain streaks.
+ for(let i=0;i<256;i+=2){
+  const v=((Math.sin(i*1.73)*43758.5)%1+1)%1
+  x.fillStyle=v>.5?`rgba(255,248,236,${(v-.5)*.08})`:`rgba(52,44,36,${(.5-v)*.10})`
+  x.fillRect(i,0,2,512)
+ }
+ // Subtle horizontal stile/rail groove lines.
+ x.strokeStyle='rgba(70,60,48,0.28)';x.lineWidth=2
+ x.strokeRect(20,24,216,464)
+ x.beginPath();x.moveTo(20,270);x.lineTo(236,270);x.stroke()
+ // Lower kick-zone scuff darkening.
+ const kick=x.createLinearGradient(0,410,0,512)
+ kick.addColorStop(0,'rgba(48,40,32,0)')
+ kick.addColorStop(1,'rgba(42,35,28,0.28)')
+ x.fillStyle=kick;x.fillRect(0,410,256,102)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;return tex
 }
 
@@ -452,10 +535,10 @@ export function buildClassrooms(scene,rooms){
  const rearBbMat=new T.MeshLambertMaterial({map:makeRearWallTex(),alphaTest:.45})
  const bannerMat=new T.MeshLambertMaterial({map:makeBannerTex()})
  const plaqueMat=new T.MeshLambertMaterial({map:makePlaqueAtlas()})
- const wallFinish=corridorFinish(false),floorFinish=corridorFinish(true)
- const parapet=new T.PlaneGeometry(9.602,.95)
+ const wallFinish=corridorFinish('wall'),floorFinish=corridorFinish('floor'),railFinish=corridorFinish('rail')
+ const parapet=new T.PlaneGeometry(11.522,.98)
  const uvRail=parapet.attributes.uv
- for(let i=0;i<uvRail.count;i++)uvRail.setXY(i,uvRail.getX(i)*.09375,uvRail.getY(i)*.316)
+ for(let i=0;i<uvRail.count;i++)uvRail.setXY(i,uvRail.getX(i),uvRail.getY(i)*.316)
  const shelfParts=[0,.39,.78,1.17,1.56].map(y=>colorGeo(boxGeo(.41,.032,1.35,0,y,0),0xb29474))
  for(const z of [-.66,0,.66])shelfParts.push(colorGeo(boxGeo(.41,1.56,.03,0,.78,z),0x98826d))
  for(let i=0;i<8;i++){
@@ -480,19 +563,9 @@ export function buildClassrooms(scene,rooms){
  const sideStandMat=new T.MeshLambertMaterial({color:0xb58958})
  const acMat=new T.MeshLambertMaterial({color:0xf2f2ef})
  const fanMat=new T.MeshLambertMaterial({color:0xd4d3cc})
- const bookMat=new T.MeshLambertMaterial({map:makeBookEdgeTex()})
- const page=document.createElement('canvas');page.width=256;page.height=224
- const ink=page.getContext('2d')
- ink.fillStyle='#fffef4';ink.fillRect(0,0,256,224)
- ink.fillStyle='#afa99f';ink.fillRect(127,0,2,224)
- for(const u of [12,140])for(let i=0;i<21;i++){
-  ink.fillStyle=i===0?'#396988':'#847f77'
-  ink.fillRect(u,12+i*10,i%6===0?65:103,i===0?4:2)
- }
- const paperMat=new T.MeshLambertMaterial({map:new T.CanvasTexture(page)})
- const bottleMat=new T.MeshLambertMaterial()
+ const covers=[['数学','#315984'],['语文','#ac5044'],['英语','#327a74'],['物理','#595184']].map(([name,color])=>deskPrint(name,color))
+ const workbook=deskPrint()
  const plantMat=new T.MeshLambertMaterial({color:0x3f7841})
- const bagMat=new T.MeshLambertMaterial()
  const whiteTrimMat=new T.MeshLambertMaterial({color:0xf0efe9})
 
  // Merged vertex-colored desk & stool geometries (1 draw call each instead of 3–4!).
@@ -546,19 +619,36 @@ export function buildClassrooms(scene,rooms){
   boxGeo(.56,.04,.62,0,.74,0),
  ])
  const lecternG=mergeGeometries([
-  colorGeo(boxGeo(.56,1.02,.96,0,.51,0),0xe4e5e1),
+  colorGeo(boxGeo(.56,1.02,.96,0,.51,0),0xd1cdc2),
   colorGeo(boxGeo(.66,.05,1.08,0,1.04,0),0xaf6539),
-  colorGeo(boxGeo(.58,.018,1,0,1.07,0),0xf6f5ef),
+  colorGeo(boxGeo(.58,.018,1,0,1.07,0),0xe0dacf),
   colorGeo(boxGeo(.08,.28,.40,.20,1.20,0),0x656669),
  ])
- const bookStackG=boxGeo(.24,.045,.18)
- const bookUV=bookStackG.attributes.uv
- for(let i=8;i<16;i++)bookUV.setY(i,.81)
- const paperG=boxGeo(.29,.006,.32)
+ const ring=(r,h,y,c)=>colorGeo(new T.CylinderGeometry(r,r,h,16).translate(0,y,0),c)
  const bottleG=mergeGeometries([
-  new T.CylinderGeometry(.038,.038,.17,10).translate(0,-.012,0),
-  new T.CylinderGeometry(.024,.038,.021,10).translate(0,.083,0),
-  new T.CylinderGeometry(.026,.026,.022,10).translate(0,.105,0),
+  ring(.039,.171,.09,0xfafafa),ring(.04,.012,.006,0x646974),
+  ring(.036,.012,.179,0xc1cad0),ring(.032,.012,.19,0x424956),
+  ring(.037,.034,.211,0x656b77),ring(.033,.005,.23,0xd5dbe1),
+  colorGeo(boxGeo(.016,.022,.006,0,.203,.036),0xffffff),
+  colorGeo(boxGeo(.018,.008,.002,0,.121,.039),0x525666)
+ ])
+ const penG=mergeGeometries([
+  colorGeo(boxGeo(.009,.009,.14),0x263953),
+  colorGeo(boxGeo(.01,.01,.025,0,0,.052),0x5779a4),
+  colorGeo(boxGeo(.006,.006,.012,0,0,-.076),0xbbafa1)
+ ])
+ const pouch=(w,h,d,r,y,z,c)=>colorGeo(new RoundedBoxGeometry(w,h,d,1,r).translate(0,y,z),c)
+ const bagG=mergeGeometries([
+  pouch(.25,.34,.125,.052,0,0,0xdddddd),
+  pouch(.243,.31,.045,.022,-.009,-.047,0x53545a),
+  pouch(.236,.299,.045,.022,-.009,-.054,0xffffff),
+  pouch(.206,.144,.059,.029,-.071,-.083,0xb4b8be),
+  colorGeo(boxGeo(.174,.009,.005,0,-.039,-.113),0x383842),
+  colorGeo(boxGeo(.012,.032,.008,.061,-.052,-.117),0xffffff),
+  colorGeo(boxGeo(.065,.026,.007,0,.066,-.08),0xffffff),
+  colorGeo(boxGeo(.018,.018,.115,0,.193,.045),0x757a82),
+  colorGeo(boxGeo(.018,.034,.018,0,.205,-.013),0x757a82),
+  colorGeo(new T.TorusGeometry(.045,.01,5,12).translate(0,.171,0),0x454452)
  ])
  const speakerG=boxGeo(.22,.34,.20)
  const potG=new T.CylinderGeometry(.10,.075,.22,8)
@@ -566,11 +656,6 @@ export function buildClassrooms(scene,rooms){
   new T.IcosahedronGeometry(.14,0),
   new T.IcosahedronGeometry(.11,0).translate(.09,.05,.07),
   new T.IcosahedronGeometry(.10,0).translate(-.08,.06,-.06),
- ])
- const bagG=mergeGeometries([
-  boxGeo(.24,.32,.11,0,0,0),
-  boxGeo(.19,.18,.035,0,-.05,-.06),
-  boxGeo(.08,.09,.035,0,.19,.03),
  ])
  const cardG=mergeGeometries([
   colorGeo(boxGeo(.43,.46,.048),0x797773),
@@ -648,7 +733,7 @@ export function buildClassrooms(scene,rooms){
  }
  const put=(im,i,x,y,z,ry=0,sx=1,sy=1,sz=1)=>{dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix)}
 
- const slope=1.5/86.5
+ const slope=1.5/103.8
  const doorGap=(rc,x)=>Math.min(Math.abs(x-rc.doorBackX),Math.abs(x-rc.doorFrontX))
  const inStorey=(rc,y)=>y>=rc.baseY-.35&&y<rc.baseY+3.15
  for(const [bk,list] of byBld){
@@ -667,12 +752,12 @@ export function buildClassrooms(scene,rooms){
    const rcBoxes=[]
    // Avoid submitting the desks of the entire corridor for one visible room.
    const batch=is302?'302':floor+'-'+Math.floor((idx-1)/2)
-   if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],books:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[],shelves:[]})
+   if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],books:covers.map(()=>[]),pens:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[],shelves:[]})
    const fl=byFloor.get(batch)
    fl.bounds.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
 
    // Front wall enlarged 6.2m 3D sliding blackboard + recessed multimedia screen + motto banner + speakers.
-   const fx=x1-.145,boardZ=zMid-.28
+   const fx=x1-.174,boardZ=zMid-.28
    if(!is302){
     boards.push([fx,baseY+1.81,boardZ])
     bbLamps.push([fx-.55,zf+2.98,boardZ-1.55],[fx-.55,zf+2.98,boardZ+1.55])
@@ -686,11 +771,11 @@ export function buildClassrooms(scene,rooms){
    const rb=new T.Mesh(rearWallG,rearBbMat)
    fl.shelves.push([x0+.37,baseY,zMid-3.23])
    rcBoxes.push(new T.Box3(new T.Vector3(x0+.15,baseY,zMid-3.92),new T.Vector3(x0+.59,baseY+1.6,zMid-2.54)))
-   rb.position.set(x0+.17,zf+1.85,zMid);rb.rotation.y=Math.PI/2;mid.add(rb)
+   rb.position.set(x0+.20,zf+1.85,zMid);rb.rotation.y=Math.PI/2;mid.add(rb)
 
    const wallZ=x=>-ysFront-slope*(x-doorFrontX)
    const center=(x0+x1)/2
-   facades.push([center,baseY,wallZ(center),zf])
+   facades.push([center,baseY,wallZ(center),zf,idx===1?.50:0])
    const pqG=new T.PlaneGeometry(.22,.55)
    const uv=pqG.attributes.uv
    for(let i=0;i<uv.count;i++)uv.setXY(i,((is302?6:idx-1)+uv.getX(i))/7,1-floor/6+uv.getY(i)/6)
@@ -707,8 +792,8 @@ export function buildClassrooms(scene,rooms){
    fl.stands.push([x1-.52,baseY,zN+1.26])
    rcBoxes.push(new T.Box3(new T.Vector3(x1-.80,baseY,zN+.95),new T.Vector3(x1-.24,baseY+.78,zN+1.56)))
 
-   // Teacher's wooden lectern on raised 0.18m podium.
-   const lx=x1-1.05,lz=boardZ
+   // Teacher's wooden lectern centered on the 75% raised 0.18m podium.
+   const lx=x1-1.44,lz=boardZ
    fl.lecterns.push([lx,baseY+.18,lz])
    rcBoxes.push(new T.Box3(new T.Vector3(lx-.30,baseY+.18,lz-.50),new T.Vector3(lx+.30,baseY+1.25,lz+.50)))
 
@@ -723,19 +808,19 @@ export function buildClassrooms(scene,rooms){
    const cMidX=(doorBackX+doorFrontX)/2
    if(hasNorthWin){
     for(const offset of [-3.15,0,3.15]){
-     const wx=center+offset
+     const wx=center+offset*1.2
      nWins.push([wx,zf+1.92,zN-.22])
      rods.push([wx,baseY+2.94,zN+.07,0])
-     if(!is302)for(const s of [-1,1])nCurtains.push([wx+s*.72,zf+1.88,zN+.10])
+     if(!is302)for(const s of [-1,1])nCurtains.push([wx+s*.864,zf+1.88,zN+.10])
     }
    }
-   for(const sWx of [cMidX-1.55,cMidX+1.55]){
+   for(const sWx of [cMidX-1.86,cMidX+1.86]){
     const wz=-(ysFront+slope*(sWx-doorFrontX))+.03
     sWins.push([sWx,zf+1.925,wz+.05])
     rods.push([sWx,baseY+2.92,wz-.11,slope])
     if(!is302)for(const s of [-1,1]){
      const width=.35+((idx+floor+(sWx<cMidX?1:0))%3)*.21
-     const offset=s*(.87-width/2)
+     const offset=s*(1.04-width/2)
      sCurtains.push([sWx+offset,zf+1.90,wz-.32-slope*offset,width])
     }
    }
@@ -748,26 +833,36 @@ export function buildClassrooms(scene,rooms){
    if(is302){
     const g302=new T.Group(),pickables=[]
     const tag302=(obj,id)=>{obj.traverse(o=>{if(o.isMesh){o.userData.room302=id;pickables.push(o)}});return obj}
-    const doorWoodMat=new T.MeshLambertMaterial({color:0xc8b28e})
-    const doorGlassMat=new T.MeshBasicMaterial({color:0xa8c8d8,transparent:true,opacity:.45,side:T.DoubleSide})
+    const doorWoodMat=new T.MeshLambertMaterial({map:makeDoorLeafTex()})
+    const doorFrameMat=new T.MeshLambertMaterial({color:0x6e6357})
+    const doorIronMat=new T.MeshLambertMaterial({color:0x343a40})
+    const doorGlassMat=new T.MeshBasicMaterial({color:0x4a6270,transparent:true,opacity:.55,side:T.DoubleSide})
     const zDoorFront=-ysFront+.02
     const zDoorBack=-(ysFront+slope*(doorBackX-doorFrontX))+.02
     const makeDoorLeaf=(pivotX,pivotZ,dir,id)=>{
      const pivot=new T.Group();pivot.position.set(pivotX,baseY,pivotZ)
-     const leaf=new T.Mesh(new T.BoxGeometry(1.24,2.32,.052),doorWoodMat)
-     leaf.position.set(dir*.62,1.16,0);pivot.add(leaf)
-     // Viewing glass pane + rim + front/back silver handles
-     const pane=new T.Mesh(new T.PlaneGeometry(.30,.46),doorGlassMat)
+     const leaf=new T.Mesh(new T.BoxGeometry(1.488,2.32,.052),doorWoodMat)
+     leaf.position.set(dir*.744,1.16,0);pivot.add(leaf)
+     // Viewing glass pane + dark-taupe 4-sided rim + 3 iron hinges + escutcheon & lever handles on both faces.
+     const pane=new T.Mesh(new T.PlaneGeometry(.30,.38),doorGlassMat)
      pane.position.set(dir*.78,1.52,.033);pivot.add(pane)
      const paneB=pane.clone();paneB.position.z=-.033;pivot.add(paneB)
-     const hBar=new T.Mesh(new T.BoxGeometry(.13,.032,.11),handleMat)
-     hBar.position.set(dir*1.04,1.02,0);pivot.add(hBar)
-     const frameM=new T.Mesh(new T.BoxGeometry(.34,.50,.058),whiteTrimMat)
+     const frameM=new T.Mesh(new T.BoxGeometry(.36,.44,.058),doorFrameMat)
      frameM.position.set(dir*.78,1.52,0);pivot.add(frameM)
+     for(const hy of [.34,1.16,1.98]){
+      const hg=new T.Mesh(new T.BoxGeometry(.045,.10,.066),doorIronMat)
+      hg.position.set(dir*.025,hy,0);pivot.add(hg)
+     }
+     const esc=new T.Mesh(new T.BoxGeometry(.048,.20,.064),doorIronMat)
+     esc.position.set(dir*1.32,.96,0);pivot.add(esc)
+     for(const sz of [-1,1]){
+      const hBar=new T.Mesh(new T.BoxGeometry(.13,.028,.045),doorIronMat)
+      hBar.position.set(dir*1.26,1.01,sz*.048);pivot.add(hBar)
+     }
      tag302(pivot,id);g302.add(pivot);return pivot
     }
-    const frontDoorPivot=makeDoorLeaf(doorFrontX+.62,zDoorFront,-1,'frontDoor')
-    const backDoorPivot=makeDoorLeaf(doorBackX-.62,zDoorBack,1,'backDoor')
+    const frontDoorPivot=makeDoorLeaf(doorFrontX+.744,zDoorFront,-1,'frontDoor')
+    const backDoorPivot=makeDoorLeaf(doorBackX-.744,zDoorBack,1,'backDoor')
 
     // Wall switch panel mounted on the interior south wall to the LEFT of the front door (when entering, facing -Z).
     const swGroup=new T.Group()
@@ -810,7 +905,7 @@ export function buildClassrooms(scene,rooms){
     const curWings=[]
     if(hasNorthWin){
      for(const offset of [-3.15,0,3.15]){
-      const wx=center+offset
+      const wx=center+offset*1.2
       const L=new T.Mesh(curtainWingG,northCurtainMat);L.position.set(wx-1.00,baseY+1.88,zN+.10)
       const R=new T.Mesh(curtainWingG,northCurtainMat);R.position.set(wx+1.00,baseY+1.88,zN+.10)
       tag302(L,'curtain');tag302(R,'curtain');g302.add(L,R)
@@ -818,7 +913,7 @@ export function buildClassrooms(scene,rooms){
       curWings.push({m:R,cx:wx,side:1,openOff:1.00,z:zN+.10,ry:0,slope:0})
      }
     }
-    for(const sWx of [cMidX-1.55,cMidX+1.55]){
+    for(const sWx of [cMidX-1.86,cMidX+1.86]){
      const wz=-(ysFront+slope*(sWx-doorFrontX))+.03-.32
      const L=new T.Mesh(curtainWingG,southCurtainMat);L.position.set(sWx-.69,baseY+1.90,wz);L.rotation.y=Math.PI
      const R=new T.Mesh(curtainWingG,southCurtainMat);R.position.set(sWx+.69,baseY+1.90,wz);R.rotation.y=Math.PI
@@ -865,15 +960,17 @@ export function buildClassrooms(scene,rooms){
     g302.add(ac)
     scene.add(g302)
 
-    const st={frontDoor:true,backDoor:true,light:true,fan:true,curtain:false,board:true,screen:1,ac:false}
+    const st={frontDoor:true,backDoor:true,light:true,fan:true,curtain:0,board:true,screen:1,ac:false}
     const ph={frontDoor:1,backDoor:1,curtain:0,board:1,fanAng:0,fanSpd:2.4}
+    const seat=new T.Vector3(x0+2.33-.395,baseY,zMid)
+    const pupils=[]
     const items=[
      {id:'ac',name:'空调',anchor:new T.Vector3(x1-.78,baseY+1.18,zN+.48),getState:()=>st.ac,label:()=>st.ac?'关闭空调':'开启空调'},
      {id:'frontDoor',name:'前门',anchor:new T.Vector3(doorFrontX,baseY+1.35,zDoorFront+.08),getState:()=>st.frontDoor,label:()=>st.frontDoor?'关前门':'开前门'},
      {id:'backDoor',name:'后门',anchor:new T.Vector3(doorBackX,baseY+1.35,zDoorBack+.08),getState:()=>st.backDoor,label:()=>st.backDoor?'关后门':'开后门'},
      {id:'light',name:'灯光',anchor:new T.Vector3(doorFrontX-1.02,baseY+1.52,zDoorFront-.28),getState:()=>st.light,label:()=>st.light?'关灯':'开灯'},
      {id:'fan',name:'吊扇',anchor:new T.Vector3(doorFrontX-.78,baseY+1.52,zDoorFront-.28),getState:()=>st.fan,label:()=>st.fan?'关吊扇':'开吊扇'},
-     {id:'curtain',name:'窗帘',anchor:new T.Vector3(x0+roomW*.50,baseY+1.85,zN+.18),getState:()=>st.curtain,label:()=>st.curtain?'拉开窗帘':'拉上窗帘'},
+     {id:'curtain',name:'窗帘',anchor:new T.Vector3(x0+roomW*.50,baseY+1.85,zN+.18),getState:()=>st.curtain>.5,label:()=>st.curtain>.5?'拉开窗帘':'拉上窗帘'},
      {id:'board',name:'黑板',anchor:new T.Vector3(fx-.25,baseY+1.85,boardZ-1.45),getState:()=>st.board,label:()=>st.board?'合上黑板':'拉开黑板'},
      {id:'screen',name:'多媒体',anchor:new T.Vector3(fx-.20,baseY+1.85,boardZ),getState:()=>st.screen>0,label:()=>st.screen===0?'打开屏幕':st.screen===1?'切换课件':'关闭屏幕'},
     ]
@@ -905,13 +1002,18 @@ export function buildClassrooms(scene,rooms){
      inZone:p=>p.x>=x0-1.0&&p.x<=x1+1.0&&p.z>=zN-1.0&&p.z<=zS+3.2&&p.y>=baseY-.8&&p.y<=baseY+3.6,
      doorBlocked:(x,y,z)=>{
       if(y<baseY-.4||y>baseY+2.4)return false
-      if(ph.frontDoor<.45&&x>=doorFrontX-.66&&x<=doorFrontX+.66&&z>=zDoorFront-.28&&z<=zDoorFront+.26)return true
-      if(ph.backDoor<.45&&x>=doorBackX-.66&&x<=doorBackX+.66&&z>=zDoorBack-.28&&z<=zDoorBack+.26)return true
+      if(ph.frontDoor<.45&&x>=doorFrontX-.78&&x<=doorFrontX+.78&&z>=zDoorFront-.28&&z<=zDoorFront+.26)return true
+      if(ph.backDoor<.45&&x>=doorBackX-.78&&x<=doorBackX+.78&&z>=zDoorBack-.28&&z<=zDoorBack+.26)return true
       return false
      },
     }
     room302={
-     items,
+     items,pupils,seat,st,
+     curtainHit(ray){
+      const hit=ray.intersectObjects(curWings.map(w=>w.m),false)[0]
+      return hit&&curWings.find(w=>w.m===hit.object)
+     },
+     pull(v){st.curtain=ph.curtain=T.MathUtils.clamp(v,0,1)},
      inZone:rm302Ctx.inZone,
      inRoom:p=>p.x>=x0-.2&&p.x<=x1+.2&&p.z>=zN-.2&&p.z<=zDoorFront+.15&&p.y>=baseY-.5&&p.y<=baseY+3.5,
      pick(raycaster){
@@ -933,7 +1035,7 @@ export function buildClassrooms(scene,rooms){
       }
       if(id==='light'){st.light=!st.light;applySwitchVisual();return {ok:true,msg:`九班 · 已${st.light?'开灯':'关灯'}`}}
       if(id==='fan'){st.fan=!st.fan;applySwitchVisual();return {ok:true,msg:`九班 · 已${st.fan?'开启':'关闭'}吊扇`}}
-      if(id==='curtain'){st.curtain=!st.curtain;return {ok:true,msg:`九班 · 已${st.curtain?'拉上':'拉开'}窗帘`}}
+      if(id==='curtain'){st.curtain=st.curtain>.5?0:1;return {ok:true,msg:`九班 · 已${st.curtain?'拉上':'拉开'}窗帘`}}
       if(id==='board'){st.board=!st.board;return {ok:true,msg:`九班 · 已${st.board?'拉开':'合上'}黑板`}}
       if(id==='screen'){
        st.screen=st.screen===1?2:st.screen===2?0:1
@@ -948,9 +1050,11 @@ export function buildClassrooms(scene,rooms){
 
    // Stable per-room layout, with both outer banks following the walls.
    const roomSeed=Number(bk.slice(-1))*100+floor*10+idx
+   let state=roomSeed
+   const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
    const deskPitchZ=.84
    for(let row=0;row<8;row++){
-    const dx=x0+2.18+row*.76
+    const dx=x0+2.33+row*.92
     const blocks=[zMid-4.5*deskPitchZ-1.04,zMid-1.5*deskPitchZ,zMid+1.5*deskPitchZ+1.04].map(z0=>({n:3,z0}))
     for(const blk of blocks){
      const bzEnd=blk.z0+blk.n*deskPitchZ
@@ -962,14 +1066,49 @@ export function buildClassrooms(scene,rooms){
       const dz=blk.z0+(j+.5)*deskPitchZ
       const seed=(roomSeed*17+row*7+j*5+Math.round(blk.z0*10))%13
       const jx=((seed%3)-1)*.03,jr=((seed%5)-2)*.05
+      if(is302){
+       const stool=[dx-.395+jx*.4,baseY,dz]
+       if(!row&&Math.abs(dz-zMid)<.01)room302.seat.fromArray(stool)
+       else if(!(row<=2&&Math.abs(dz-zMid)<.01)&&(!row||seed!==4))room302.pupils.push(stool)
+      }
       fl.desks.push([dx,baseY,dz,deskPitchZ])
       fl.stools.push([dx-.395+jx*.4,baseY,dz,jr])
-      fl.books.push([dx+.065,baseY+.743,dz+(j%2?-.22:.22),seed])
-      if(seed%3===1)fl.books.push([dx+.08,baseY+.743,dz+(j%2?.22:-.22),seed+2])
-      if(seed!==2)fl.papers.push([dx-.07,baseY+.747,dz,seed])
-      if(seed%3!==1)fl.bottles.push([dx+.09,baseY+.84,dz+(j%2?.31:-.31),seed])
-      if(j===0&&blk!==blocks[0]&&seed<6)fl.bags.push([dx-.02,baseY+.46,blk.z0-.04,seed])
+      const top=baseY+.743,side=rand()<.5?-1:1
+      const pile=(s,count)=>{
+       const x=dx+(rand()-.5)*.17,z=dz+s*(.279+rand()*.01)
+       let y=top,subject=0
+       for(let k=0;k<count;k++){
+        const h=.014+rand()*.017
+        subject=(subject+1+Math.floor(rand()*(k?3:4)))%4
+        fl.books[subject].push([x+rand()*.012,y+h/2,z+rand()*.01-.005,rand()*.18-.09,h])
+        y+=h
+       }
+      }
+      if(rand()<.88)pile(side,1+Math.floor(rand()*5))
+      if(rand()<.69){
+       fl.bottles.push([dx+.04+rand()*.145,top,dz-side*(.23+rand()*.105),rand(),.79+rand()*.36])
+      }else if(rand()<.55)pile(-side,1+Math.floor(rand()*2))
+      if(is302||rand()<.84){
+       fl.papers.push([dx-.059+rand()*.045,top+.004,dz+rand()*.02-.01,rand()*.12-.06,.008])
+       if(!is302&&rand()<.65)fl.pens.push([dx-.045,top+.013,dz+rand()*.087-.045,rand()*1.8-.9])
+      }
+      if((j===0&&blk!==blocks[0]||j===2&&blk!==blocks[2])&&rand()<.44){
+       fl.bags.push([dx+rand()*.075-.04,baseY+.50,dz+(j===0?-1:1)*.486,j===0?0:Math.PI])
+      }
      }
+    }
+   }
+   if(is302){
+    const crowd=room302.crowd=new T.Group()
+    rm302Ctx.g302.add(crowd)
+    const teacher=[lx+.42,baseY+.18,lz-.15]
+    const actors=room302.lesson=lesson(crowd,room302.pupils,teacher,room302.seat)
+    rcBoxes.push(new T.Box3(new T.Vector3(teacher[0]-.18,baseY,teacher[2]-.23),new T.Vector3(teacher[0]+.18,baseY+1.94,teacher[2]+.23)))
+    for(const [id,name,label] of [['teacher','老师','向老师提问'],['peer','同桌','和同桌说话'],['seat','后排','坐下听课']]){
+     const anchor=actors[id].clone()
+     if(id==='seat')anchor.y+=.82
+     room302.items.push({id,name,anchor,getState:()=>id==='seat'?room302.st.seated:room302.st.talking===id,
+      label:()=>id==='seat'&&room302.st.seated?'起身':label})
     }
    }
    // The corridor deck overlaps the wall. Only the two door reveals are passable.
@@ -995,16 +1134,20 @@ export function buildClassrooms(scene,rooms){
   addInst(mid,speakerG,darkMat,speakers,(im,i,[x,y,z])=>put(im,i,x,y,z))
   addInst(mid,switchG,whiteTrimMat,switches,(im,i,[x,y,z])=>put(im,i,x,y,z))
   addInst(mid,ctrlBoxG,whiteTrimMat,ctrlBoxes,(im,i,[x,y,z])=>put(im,i,x,y,z))
-  addInst(mid,parapet,wallFinish,facades,(im,i,[x,y,z])=>put(im,i,x+.047,y+.48,z+2.745,Math.PI+slope))
+  addInst(mid,parapet,railFinish,facades,(im,i,[x,y,z,h,extra])=>{
+   // Extend the first bay to the stair column. Ground-floor paving starts 30 cm above the slab.
+   const height=h===0?.78:.98
+   put(im,i,x+.047-extra/2,y+height/2,z+2.745+extra*slope/2,Math.PI+slope,1+extra/11.522,height/.98)
+  })
   addInst(mid,cardG,furnVCMat,cards,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
-  addInst(mid,new T.PlaneGeometry(9.602,3),wallFinish,facades,(im,i,[x,y,z,h])=>put(im,i,x,h+1.5,z+.154,slope))
-  addInst(mid,new T.PlaneGeometry(9.602,2.64).rotateX(-Math.PI/2),floorFinish,facades,(im,i,[x,y,z])=>put(im,i,x+.025,y+.012,z+1.46,slope))
-  addInst(mid,rodG,rodMat,rods,(im,i,[x,y,z,ry])=>put(im,i,x,y,z,ry,ry?.54:.78))
-  addInst(mid,curtainWingG,northCurtainMat,nCurtains,(im,i,[x,y,z])=>put(im,i,x,y,z,0,2.05))
+  addInst(mid,new T.PlaneGeometry(11.522,3),wallFinish,facades,(im,i,[x,y,z,h])=>put(im,i,x,h+1.5,z+.154,slope))
+  addInst(mid,new T.PlaneGeometry(11.522,2.64).rotateX(-Math.PI/2),floorFinish,facades,(im,i,[x,y,z])=>put(im,i,x+.025,y+.012,z+1.46,slope))
+  addInst(mid,rodG,rodMat,rods,(im,i,[x,y,z,ry])=>put(im,i,x,y,z,ry,ry?.648:.936))
+  addInst(mid,curtainWingG,northCurtainMat,nCurtains,(im,i,[x,y,z])=>put(im,i,x,y,z,0,2.46))
   addInst(mid,curtainWingG,southCurtainMat,sCurtains,(im,i,[x,y,z,w])=>put(im,i,x,y,z,Math.PI+slope,w/.46))
-  addInst(winGroup,new T.PlaneGeometry(1.60,1.95),winPaneMat,sWins,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
-  addInst(winGroup,new T.PlaneGeometry(2.10,2.00),winPaneMat,nWins,(im,i,[x,y,z])=>put(im,i,x,y,z,0))
-  addInst(winGroup,new T.PlaneGeometry(1.20,.55),transomMat,transoms,(im,i,[x,y,z,h])=>put(im,i,x,y,z,slope,1,h/.55))
+  addInst(winGroup,new T.PlaneGeometry(1.92,1.95),winPaneMat,sWins,(im,i,[x,y,z])=>put(im,i,x,y,z,slope))
+  addInst(winGroup,new T.PlaneGeometry(2.52,2.00),winPaneMat,nWins,(im,i,[x,y,z])=>put(im,i,x,y,z,0))
+  addInst(winGroup,new T.PlaneGeometry(1.44,.55),transomMat,transoms,(im,i,[x,y,z,h])=>put(im,i,x,y,z,slope,1,h/.55))
 
   // Furniture batches span at most two rooms on the same floor.
   for(const fl of byFloor.values()){
@@ -1018,24 +1161,26 @@ export function buildClassrooms(scene,rooms){
    addInst(desksGrp,sideStandG,sideStandMat,fl.stands,(im,i,[x,y,z])=>put(im,i,x,y,z))
    addInst(desksGrp,potG,acMat,fl.pots,(im,i,[x,y,z])=>put(im,i,x,y,z))
    addInst(desksGrp,bushG,plantMat,fl.pots,(im,i,[x,y,z])=>put(im,i,x,y+.22,z))
-   addInst(microGrp,bookStackG,bookMat,fl.books,(im,i,[x,y,z,seed])=>{
-    const height=.035+(seed%6)*.04
-    put(im,i,x,y+height/2,z,(seed-5)*.032,1.22,height/.045,1.36)
+   const print=(im,i,[x,y,z,a,h])=>put(im,i,x,y,z,a,1,h,1)
+   covers.forEach(({geo,mat},i)=>addInst(microGrp,geo,mat,fl.books[i],print))
+   addInst(microGrp,workbook.geo,workbook.mat,fl.papers,print)
+   addInst(microGrp,penG,furnVCMat,fl.pens,(im,i,p)=>put(im,i,...p))
+   addInst(microGrp,bottleG,furnVCMat,fl.bottles,(im,i,[x,y,z,a,h])=>{
+    put(im,i,x,y,z,-1.57+a-.5,1,h,1)
+    im.setColorAt(i,new T.Color([0x74acbc,0xf8ede4,0xe4a7aa,0x6981a4,0xb1c98d][Math.floor(a*5)]))
    })
-   addInst(microGrp,paperG,paperMat,fl.papers,(im,i,[x,y,z,seed])=>put(im,i,x,y,z,(seed-5)*.035))
-   addInst(microGrp,bottleG,bottleMat,fl.bottles,(im,i,[x,y,z,seed])=>{
-    put(im,i,x,y,z)
-    im.setColorAt(i,new T.Color([0x74acbc,0xf8ede4,0xe4a7aa,0x526285,0xb1c98d][seed%5]))
-   })
-   addInst(microGrp,bagG,bagMat,fl.bags,(im,i,[x,y,z,seed])=>{
-    put(im,i,x,y,z)
-    im.setColorAt(i,new T.Color([0x4a647d,0x7d5d4b,0x4f6d5c,0x78505a,0x5a6170][seed%5]))
+   addInst(microGrp,bagG,furnVCMat,fl.bags,(im,i,[x,y,z,a])=>{
+    put(im,i,x,y,z,a)
+    im.setColorAt(i,new T.Color([0x48648a,0xb58063,0x578571,0xa45565,0x606477][Math.floor(Math.abs(x*733))%5]))
    })
    const fanMesh=addInst(microGrp,fanBladeG,fanMat,fl.fans,(im,i,[x,y,z])=>put(im,i,x,y,z))
    scene.add(desksGrp,microGrp)
    floorGroups.push({bounds:fl.bounds,midY:fl.midY,desksGrp,microGrp,fanMesh,fans:fl.fans})
   }
   scene.add(winGroup,mid)
+  // Keep the gallery finishes visible when looking out away from the classrooms.
+  bBox.min.x-=.50
+  bBox.max.z+=3
   buildingGroups.push({bounds:bBox,winGroup,mid})
  }
 
@@ -1057,9 +1202,9 @@ export function buildClassrooms(scene,rooms){
     const distance=z-rc.wallZ(x)
     if(distance*dz>=0||Math.abs(distance+dz)>.98)continue
     const gap=doorGap(rc,x)
-    if(gap<=.1||gap>.59)continue
+    if(gap<=.02||gap>.59)continue
     const door=x<(rc.x0+rc.x1)/2?rc.doorBackX:rc.doorFrontX
-    return Math.sign(door-x)*Math.min(Math.abs(dz),gap-.08)
+    return Math.sign(door-x)*Math.min(Math.abs(dz),gap-.02)
    }
    return 0
   },
@@ -1135,10 +1280,12 @@ export function buildClassrooms(scene,rooms){
     const {g302,st,ph,frontDoorPivot,backDoorPivot,curWings,slLeft,slRight,fans302}=rm302Ctx
     g302.visible=eye.distanceTo(rm302Ctx.center)<56
     if(g302.visible)rm302Ctx.updateAC(t)
+    room302.crowd.visible=eye.distanceTo(rm302Ctx.center)<23&&Math.abs(eye.y-rm302Ctx.center.y)<4
+    if(room302.crowd.visible)room302.lesson.update(t,st.talking)
     const damp=(cur,tgt,k)=>T.MathUtils.damp(cur,tgt,k,dt)
     ph.frontDoor=damp(ph.frontDoor,st.frontDoor?1:0,8)
     ph.backDoor=damp(ph.backDoor,st.backDoor?1:0,8)
-    ph.curtain=damp(ph.curtain,st.curtain?1:0,7)
+    ph.curtain=damp(ph.curtain,st.curtain,7)
     ph.board=damp(ph.board,st.board?1:0,7)
     ph.fanSpd=damp(ph.fanSpd,st.fan?2.4:0,3.2)
     ph.fanAng+=ph.fanSpd*dt
@@ -1147,8 +1294,8 @@ export function buildClassrooms(scene,rooms){
     for(const w of curWings){
      const sx=T.MathUtils.lerp(1.0,w.ry?1.8:2.55,ph.curtain)
      const off=T.MathUtils.lerp(w.openOff,w.ry?.41:.58,ph.curtain)
-     w.m.position.x=w.cx+w.side*off
-     w.m.scale.x=sx
+     w.m.position.x=w.cx+w.side*off*1.2
+     w.m.scale.x=sx*1.2
     }
     slLeft.position.z=T.MathUtils.lerp(-.73,-1.84,ph.board)
     slRight.position.z=T.MathUtils.lerp(.89,2.04,ph.board)

@@ -26,6 +26,9 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   await p.keyboard.press('h')
   // Ground-level route runs straight through the hollow lightwell, while the south terrace sits at 3.4 m behind the north rail.
   for(const [a,expected] of [
+   [[203,219,0,16],[203,235,0]],
+   [[199.35,219,0,6],[199.35,225,1.62]],
+   [[199.35,219,0,10],[199.35,229,3.15]],
    [[194,272,0,-5],[194,267,0]],
    [[155,301,75,0],[230,301,0]],
    [[230,301,0,-68],[230,233,0]],
