@@ -5,7 +5,7 @@ const fs=require('fs'),{chromium}=require('playwright-core')
  window.checkDoors=()=>{
   const failures=[]
   let passages=0
-  for(const [id,floor,num,x0,x1,,,level,front,negZ] of plan.classrooms){
+  for(const [id,floor,num,x0,x1,,north,level,front,negZ] of plan.classrooms){
    const y=level||.3,back=x0+x1-front
    for(const door of [front,back]){
     const z=-negZ-(door-front)*1.5/103.8
@@ -20,6 +20,20 @@ const fs=require('fs'),{chromium}=require('playwright-core')
     }
    }
    const x=(x0+x1)/2,z=-negZ-(x-front)*1.5/103.8
+   const mid=(z-north)/2
+   for(const [wx,wz,dx,dz] of [[x0,mid,1,0],[x1,mid,1,0],[x,-north,0,1],[x,z,0,1]]){
+    for(const sign of [-1,1]){
+     const u=dx*sign,v=dz*sign
+     if(!classrooms.hitsFurniture(wx+u*.24,y,wz+v*.24))
+      failures.push([id,floor,num,'wall thickness',wx,wz,sign])
+     focus.set(wx-u,y,wz-v)
+     move(2*u,2*v)
+     if((focus.x-wx)*u+(focus.z-wz)*v>=0)failures.push([id,floor,num,'crossed wall'])
+     const limit=classrooms.cameraLimit(new V(wx-u,y+1.4,wz-v),new V(u,0,v),4)
+     if(limit>=1)failures.push([id,floor,num,'camera crossed wall'])
+    }
+   }
+   if(!classrooms.hitsFurniture(front,y+1,-negZ))failures.push([id,floor,num,'lintel'])
    focus.set(x,y,z+1.2);move(0,-2)
    if(focus.z<z+.53)failures.push([id,floor,num,'wall'])
    const limited=clearDistance(new V(x,y+1.34,z-.75),new V(0,0,1),4.85)
