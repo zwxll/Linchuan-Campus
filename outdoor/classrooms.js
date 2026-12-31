@@ -1,4 +1,4 @@
-import {classroomWalls,touchesWall,wallCameraLimit} from './classroom-walls.js'
+import {classroomWalls,corridorClearance,touchesWall,wallCameraLimit} from './classroom-walls.js'
 import {studentHead,uniforms} from './avatar.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lesson} from './lesson.js'
@@ -1311,7 +1311,7 @@ export function buildClassrooms(scene,rooms,wardrobe=[]){
    for(const rc of roomColliders){
     if(x<rc.x0||x>rc.x1||!inStorey(rc,y))continue
     const distance=z-rc.wallZ(x)
-    if(distance*dz>=0||Math.abs(distance+dz)>.98)continue
+    if(distance*dz>=0||Math.abs(distance+dz)>(distance>0?corridorClearance+.5:.98))continue
     const gap=doorGap(rc,x)
     if(gap<=.02||gap>.59)continue
     const door=x<(rc.x0+rc.x1)/2?rc.doorBackX:rc.doorFrontX

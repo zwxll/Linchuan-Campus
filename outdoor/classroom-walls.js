@@ -1,5 +1,9 @@
 import {Box3,Vector3,Ray} from 'three'
 
+// The finish is .154 m outside the facade origin. A running paw or shoe
+// reaches .80 m ahead of the root, even on the first frame of a stop.
+export const corridorClearance=1.04
+
 // The corridor facade is slanted. In its local frame z is the signed
 // distance along the campus Z axis from the wall at this x.
 export function classroomWalls({x0,x1,zN,baseY,wallZ,doorBackX,doorFrontX},slope){
@@ -28,10 +32,14 @@ export function touchesWall(walls,x,y,z){
  const r=.29
  body.min.set(x-r,y+.08,z-r)
  body.max.set(x+r,y+1.66,z+r)
- if(!walls.bounds.intersectsBox(body))return false
+ if(body.max.x<walls.bounds.min.x||body.min.x>walls.bounds.max.x||
+    body.min.y>walls.bounds.max.y||body.max.y<walls.bounds.min.y||
+    body.max.z<walls.bounds.min.z||z>walls.bounds.max.z+corridorClearance)return false
  for(const box of walls.shell)if(box.intersectsBox(body))return true
  const depth=z-walls.wallZ(x),extent=r*(1+walls.slope)
- body.min.z=depth-extent
+ // Extend only the corridor approach. Keep the interior aisle, camera
+ // and real door openings at their original dimensions.
+ body.min.z=depth-(corridorClearance-.25)
  body.max.z=depth+extent
  for(const box of walls.facade)if(box.intersectsBox(body))return true
  return false
