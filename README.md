@@ -20,9 +20,43 @@
 - **听铃声**　调整校园时间和倍速，观察白天、傍晚与夜景的变化。可以试听上、下课铃，也可以关闭自动铃声。
 - **看细节**　走一遍教学楼前的长坡道和国际部的折返坡道，再去北湖看看桥心石座、雕花栏杆和桥墩。
 
-| [阶梯教室](docs/images/hall-entry.jpg) | [风雨操场](docs/images/ui-gym.jpg) |
+## 校园相册
+
+点击图片查看大图。
+
+| 南门校名墙 | 校门外的车流 |
 | :---: | :---: |
-| ![若士楼中庭](docs/images/hall-entry.jpg) | ![风雨操场内景](docs/images/ui-gym.jpg) |
+| [![南门校名墙](docs/images/v1-gate.jpg)](docs/images/v1-gate.jpg) | [![校门外的车流](docs/images/v1-traffic.jpg)](docs/images/v1-traffic.jpg) |
+
+| 门卫值守 | 马路对面的商铺 |
+| :---: | :---: |
+| [![门卫值守](docs/images/v1-guard.jpg)](docs/images/v1-guard.jpg) | [![马路对面的商铺](docs/images/v1-shops.jpg)](docs/images/v1-shops.jpg) |
+
+| 行政楼门廊 | 国际部入口 |
+| :---: | :---: |
+| [![行政楼门廊](docs/images/v1-admin.png)](docs/images/v1-admin.png) | [![国际部入口](docs/images/v1-international.png)](docs/images/v1-international.png) |
+
+| 若士楼中庭 | 风雨操场 |
+| :---: | :---: |
+| [![若士楼中庭](docs/images/hall-entry.jpg)](docs/images/hall-entry.jpg) | [![风雨操场](docs/images/ui-gym.jpg)](docs/images/ui-gym.jpg) |
+
+| 三教 302 · 九班自习 | 食堂一层 |
+| :---: | :---: |
+| [![三教 302 · 九班自习](docs/images/v1-classroom.jpg)](docs/images/v1-classroom.jpg) | [![食堂一层](docs/images/ui-dining.jpg)](docs/images/ui-dining.jpg) |
+
+| 白天的教学楼 | 夜色中的教学楼 |
+| :---: | :---: |
+| [![白天的教学楼](docs/images/v1-day.jpg)](docs/images/v1-day.jpg) | [![夜色中的教学楼](docs/images/v1-night.jpg)](docs/images/v1-night.jpg) |
+
+### 从南门看四季
+
+| 春季 | 夏季 |
+| :---: | :---: |
+| [![春季](docs/images/v1-spring.jpg)](docs/images/v1-spring.jpg) | [![夏季](docs/images/v1-summer.jpg)](docs/images/v1-summer.jpg) |
+
+| 秋季 | 冬季 |
+| :---: | :---: |
+| [![秋季](docs/images/v1-autumn.jpg)](docs/images/v1-autumn.jpg) | [![冬季](docs/images/v1-winter.jpg)](docs/images/v1-winter.jpg) |
 
 ## 操作
 
