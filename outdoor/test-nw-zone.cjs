@@ -238,8 +238,8 @@ const {chromium}=require('playwright-core'),fs=require('fs'),path=require('path'
    await snap('bridge.png',[-67,5,-54,-63,2,-35,62])
    await walkSeg('Lake drive',[-92.5,-47.5,0],[[-78,-56.5],[-55,-69],[-47,-67],[-37,-59]])
    await walkSeg('North gate',[-97,-68,0],[[-98,-74],[-100,-78]])
-   const middle=await walkSeg('North bridge',[-66.3,-53,0],[[-65,-41.5]])
-   assert(Math.abs(middle[2]-.55)<.05)
+   const middle=await walkSeg('North bridge',[-66.3,-57.5,0],[[-65,-45.6]])
+   assert(Math.abs(middle[2]-.88)<.05)
    await walkSeg('Gym bank',middle,[[-63.7,-30]])
   }else if(green){
    await snap('hall.png',[184,1.7,298,179,1.6,289,65])

@@ -27,6 +27,16 @@ const fs=require('fs'),{chromium}=require('playwright-core')
    if(floor>1&&clearDistance(new V(x,y+1.34,z+.65),new V(0,0,1),4.85)>2.1)
     failures.push([id,floor,num,'balcony camera'])
   }
+  // Enter from the landing, then walk back over the same threshold.
+  for(const [y,z] of [[14.4,156.558],[7.2,111.558]]){
+   focus.set(63,y,z)
+   for(const dir of [1,-1]){
+    for(let i=0;i<160;i++)move(.05*dir,0)
+    if(Math.abs(focus.x-(dir===1?71:63))>.1||Math.abs(focus.y-y)>.06)
+     failures.push(['east doorway',y,dir,focus.x,focus.y])
+   }
+  }
+  if(!hitsWall(67,14.4,154.1)||!hitsWall(67.35,7.2,110.1))failures.push(['studio furniture'])
   return {passages,count:failures.length,failures:failures.slice(0,12)}
  }
  window.closeDoor=()=>classrooms.room302.toggle('frontDoor')

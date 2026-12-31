@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {bridgeAngle} from './floors.mjs'
+import {bridgeAngle,lakeShift} from './floors.mjs'
 
 export function lakeBridge(scene,pillars){
  const bridge=new T.Group(),parts=[]
- bridge.position.set(-65,0,-41.5)
+ bridge.position.set(-65,0,-41.5-lakeShift)
  bridge.rotation.y=bridgeAngle
  scene.add(bridge)
  bridge.updateMatrixWorld()
@@ -52,17 +52,17 @@ export function lakeBridge(scene,pillars){
   }
  }
  for(const s of [-1,1]){
-  const end=s<0?8.66:8.86,len=end-3.02,mid=s*(end+3.02)/2
+  const end=s<0?9.66:9.86,len=end-3.02,mid=s*(end+3.02)/2
   box(0,.35,mid,2.69,.22,len,base)
   box(0,.51,mid,2.7,.1,len,stone)
   box(0,.48,s*2.81,2.7,.48,.42,stone)
   box(0,.38,s*2.25,2.7,.27,.36,base)
   for(const x of [-1.22,1.22]){
-   for(let i=0;i<=4;i++){
-    const z=s*(3.02+i*len/4)
+   for(let i=0;i<=5;i++){
+    const z=s*(3.02+i*len/5)
     post(x,z,.56)
-    if(i<4)panel(x,z,x,z+s*len/4,.56)
-    if(i%2===0)add(new T.CylinderGeometry(.19,.21,.42,12).translate(x*.83,.08,z),base)
+    if(i<5)panel(x,z,x,z+s*len/5,.56)
+    if(i%2===0||i===5)add(new T.CylinderGeometry(.19,.21,.42,12).translate(x*.83,.08,z),base)
    }
    add(new T.BoxGeometry(.17,.12,.54).rotateX(s*.65).translate(x,1.59,s*2.81),light)
   }
@@ -81,6 +81,8 @@ export function lakeBridge(scene,pillars){
   const bounds=new T.Box3().setFromCenterAndSize(new T.Vector3(2.43*s,1.39,0),new T.Vector3(.74,1.02,2.48))
   pillars.push(bounds.applyMatrix4(bridge.matrixWorld))
  }
+ // Continue the southern stairs across the new lawn to the gym apron.
+ box(0,.035,12.44,2.65,.064,2.65,stone)
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.93})
  material.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 stonePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstonePos=position;')

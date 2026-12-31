@@ -18,6 +18,17 @@ function index(items,bounds){
  return (x,z)=>cells.get(key(cell(x),cell(z)))||empty
 }
 
+// Join the exported road edge to the lawn and tower base before shading and walking.
+export function extendAdminRoad({mats,batches}){
+ const outline=[[1.4525,302.75],[6,306.5],[66,306.5],[66.7,305.7],[70.25,305.7],[70.25,304.001]]
+ batches.push({
+  m:mats.findIndex(m=>m.name==='铺装'),id:'',
+  pos:new Float32Array(outline.flatMap(([x,z])=>[x,.035,z])),
+  norm:new Int8Array(outline.flatMap(()=>[0,127,0])),
+  idx:new Uint16Array([0,1,2,0,2,3,0,3,5,3,4,5])
+ })
+}
+
 export function modelGround({mats,batches}){
  const faces=[]
  for(const {m,id,pos:p,idx:t} of batches){
@@ -80,14 +91,27 @@ export const internationalPorch=[
  [147.6,154,207.3,208.9,.33,.6]
 ]
 
-// Local bridge axis follows the two existing stair heads at (-66,-50.1) and (-64,-32.7).
-export const bridgeAngle=Math.atan2(2,17.4)
+// Keep the bridge rigid while widening the inlet towards the water tower.
+// Offsets taper to zero at the road, gym apron and canal.
+export const lakeShift=4.1
+export function bankOffset(x,z){
+ if(x<=-89||x>=-45||z<=-62||z>=-29)return 0
+ const mix=t=>Math.min(1,Math.max(0,t))
+ const west=mix((-68-x)/5),east=mix((x+62)/6)
+ const north=mix((-35-z)/9)
+ const south=lakeShift-1+.25*west-1.7*east
+ const far=lakeShift+1+2*west-2.65*mix((x+65)/6)
+ return (south+(far-south)*north)*mix((x+89)/12)*mix((-45-x)/4)*mix((z+62)/6)*mix((-29-z)/2)
+}
+
+// The north stair moves two metres farther than the south stair.
+export const bridgeAngle=Math.atan2(2,19.4)
 const sin=Math.sin(bridgeAngle),cos=Math.cos(bridgeAngle)
 export function bridgeHeight(z){
  const d=Math.abs(z)
  if(d<=2.6)return .88
  if(d<=3.02)return .72
- const end=z<0?8.66:8.86
+ const end=z<0?9.66:9.86
  return d<=end?.56:d<=end+.44?.49:d<=end+.86?.33:.17
 }
 
@@ -105,11 +129,22 @@ export function walkFloors(grid,decks,ground,roofAt){
    }
    if(x<58.5&&z>=252.25||x>=145.75&&z>=207.3)return 0
   }
-  if(Math.abs(x+65)<3.5&&Math.abs(z+41.5)<10.5){
-   const u=Math.abs((x+65)*cos-(z+41.5)*sin),v=(x+65)*sin+(z+41.5)*cos
+  if(Math.abs(x+65)<3.5&&Math.abs(z+41.5+lakeShift)<11.6){
+   const u=Math.abs((x+65)*cos-(z+41.5+lakeShift)*sin),v=(x+65)*sin+(z+41.5+lakeShift)*cos
    const width=Math.max(1.22,Math.min(2.82,1.22+(2.6-Math.abs(v))*1.6/1.15))
-   if(Math.abs(v)<=(v<0?9.94:10.14)&&u<width-.28)return bridgeHeight(v)
-   if(Math.abs(v)<(v<0?8.66:8.86)&&u<width+.3)return null
+   if(Math.abs(v)<=(v<0?10.94:11.14)&&u<width-.28)return bridgeHeight(v)
+   if(Math.abs(v)>(v<0?10.94:11.14)&&u<1.25)return 0
+   if(Math.abs(v)<(v<0?9.66:9.86)&&u<width+.3)return null
+  }
+  // Sample the original shoreline mask at the corresponding pre-shift location.
+  if(x>-89&&x<-45&&z>-62&&z<-29){
+   let lo=z,hi=z+8
+   for(let i=0;i<10;i++){
+    const mid=(lo+hi)/2
+    if(mid-bankOffset(x,mid)<z)lo=mid
+    else hi=mid
+   }
+   z=(lo+hi)/2
   }
   const u=Math.round((x+280)*2),v=Math.round((z+300)*2)
   // The old fixed grille occupied two cells. The moving leaf now handles collision.

@@ -1,9 +1,10 @@
+import {openStudios,buildStudios} from './studios.js'
 import {lakeBridge} from './lake-bridge.js'
 import {traffic} from './traffic.mjs'
 import {fleet} from './vehicles.js'
 import {landscape,turf} from './vegetation.js'
 import {cement,marking,curb,roadMaps,roadNoise,concrete,wornPaint,stoneEdge} from './road-surface.js'
-import {modelGround,adminPorch,westPorch,internationalPorch} from './floors.mjs'
+import {lakeShift,bankOffset,extendAdminRoad,modelGround,adminPorch,westPorch,internationalPorch} from './floors.mjs'
 import {buildSouthGate} from './south-gate.js'
 import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -245,7 +246,7 @@ function refineGrounds({batches,mats}){
   }
   if(!b.id&&name==='国旗红'){
    for(let i=0;i<p.length;i+=3){
-    if(Math.abs(p[i]+67)<.2&&Math.abs(p[i+2]+46.5)<.5)p[i]+=.08
+    if(Math.abs(p[i]+67)<.2&&Math.abs(p[i+2]+46.5)<.5)p[i]+=.14
    }
   }
   let old
@@ -257,6 +258,12 @@ function refineGrounds({batches,mats}){
   }
   if(b.id==='TEACH_TB'&&(name==='门厅石材'||name==='不锈钢栏杆')){
    old=i=>p[3*i]>=145.9&&p[3*i]<=162.01&&p[3*i+2]>=206.49&&p[3*i+1]<1.7
+  }
+  // Flare the granite portal above its original footprint.
+  if(b.id==='ADMIN'&&name==='门廊灰石'){
+   for(let i=0;i<p.length;i+=3){
+    if(p[i+1]>3.8&&p[i+2]>291)p[i+2]+=.87
+   }
   }
   // Replace the old entrance steps and sloping rail, retaining the canopy and glazing.
   if(b.id==='ADMIN'&&(name==='门廊灰石'||name==='不锈钢栏杆')){
@@ -270,6 +277,20 @@ function refineGrounds({batches,mats}){
     for(let j=0;j<3;j++)b.idx[count++]=b.idx[i+j]
    }
    b.idx=b.idx.subarray(0,count)
+  }
+  if(['湖水面','北湖红砖岸','水沟块石','风雨操场红砖道','北湖草坪','风雨操场台阶灰','国旗红','苏铁棕干','苏铁深绿'].includes(name)){
+   for(let i=0;i<p.length;i+=3){
+    const x=p[i],z=p[i+2]
+    if(name==='风雨操场台阶灰'||name==='国旗红'){
+     if(Math.abs(x+65)<3&&Math.abs(z+41.5)<11)p[i+2]-=lakeShift+(name==='国旗红'?0:z<-40?1:-1)
+    }else if(name.startsWith('苏铁')){
+     if(x>-77&&x<-68&&z>-52&&z<-46)p[i+2]-=4.7
+     if(x>-61.6&&x<-58.4&&z>-60&&z<-56)p[i+2]-=1.8
+    }else if(name==='风雨操场红砖道'&&x>-71&&x<-67&&z<-54&&z>-58){
+     // The approach terminates at the fixed diagonal road.
+     p[i+2]-=Math.min(bankOffset(x,z),Math.max(0,z+56))
+    }else p[i+2]-=bankOffset(x,z)
+   }
   }
   if(name==='草坪'&&!b.id){
    const grass=[],hedge=[]
@@ -392,10 +413,49 @@ function buildPorch(scene,pillars,porch){
  scene.add(guard)
 }
 
+function adminForecourt(scene,mats,pillars){
+ // Leave a 5.8 m driving aisle between the tiled apron and the bays.
+ const lines=[]
+ for(let i=0;i<=18;i++)lines.push(new T.BoxGeometry(.1,.006,5.1).translate(10+2.75*i,.039,303.6))
+ for(const z of [301,306.2])lines.push(new T.BoxGeometry(49.6,.006,.1).translate(34.75,.039,z))
+ const paint=new T.Mesh(mergeGeometries(lines),new T.MeshStandardMaterial({color:0xeeeae1}))
+ paint.receiveShadow=true
+ scene.add(paint)
+
+ const rim=new T.Mesh(new T.CylinderGeometry(1.36,1.4,.15,32),new T.MeshStandardMaterial({color:0x91857e}))
+ rim.position.set(66.8,.12,294.3)
+ const bed=new T.Mesh(new T.CylinderGeometry(1.24,1.24,.02,32),mats.find(m=>m.name==='北湖草坪'))
+ bed.position.set(66.8,.2,294.3)
+ bed.receiveShadow=rim.receiveShadow=true
+ scene.add(rim,bed)
+ pillars.push(new T.Box3(new T.Vector3(65.7,0,293.2),new T.Vector3(67.9,.21,295.4)))
+
+ const red=[],gold=[]
+ for(const x of [35.62,51.98]){
+  red.push(new T.BoxGeometry(.52,7.2,.32).translate(x,4.03,288.65))
+  for(const dx of [-.22,.22])gold.push(new T.BoxGeometry(.018,7.08,.016).translate(x+dx,4.03,288.82))
+ }
+ for(const x of [41.55,43.05,44.55,46.05]){
+  red.push(new T.SphereGeometry(.56,24,14).scale(1,.8,1).translate(x,3.31,291.1),
+   new T.CylinderGeometry(.09,.14,.34,12).translate(x,2.64,291.1))
+  gold.push(new T.CylinderGeometry(.025,.025,.18,8).translate(x,3.81,291.1))
+  for(const y of [2.87,3.75])gold.push(new T.CylinderGeometry(.19,.19,.09,16).translate(x,y,291.1))
+  for(let i=0;i<6;i++)gold.push(new T.TorusGeometry(.562,.007,4,32).scale(1,.8,1).rotateY(i*Math.PI/6).translate(x,3.31,291.1))
+ }
+ for(const [parts,color] of [[red,0xba1719],[gold,0xf2b044]]){
+  const trim=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.18}))
+  trim.castShadow=true
+  scene.add(trim)
+ }
+}
+
 function detailGrounds(scene,plants){
  const bushes=[]
  for(const x of [92.8,115.2])for(const z of [273,276,283,286]){
   bushes.push(new T.SphereGeometry(1,18,12).scale(.72,.61,.72).translate(x,.68,z))
+ }
+ for(const [x,z] of [[-81,-32],[-75,-31.5],[-71,-31.4],[-68,-31.8],[-60,-32.2],[-56,-32.8]]){
+  for(const dx of [-.65,0,.7])bushes.push(new T.SphereGeometry(1,12,8).scale(.8,dx?.56:.82,.72).translate(x+dx,.46,z))
  }
  plants.hall(mergeGeometries(bushes),'圆球绿篱')
  // Keep the existing 48 cm flag platform and both approaches clear.
@@ -428,6 +488,8 @@ export async function makeScene(canvas,onStage){
  }
  const decoded=decodeLCP3(raw)
  refineGrounds(decoded)
+ openStudios(decoded,plan.decks)
+ extendAdminRoad(decoded)
  const floorHeight=modelGround(decoded)
  const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight()
  sun.target.position.set(0,0,105)
@@ -799,6 +861,8 @@ export async function makeScene(canvas,onStage){
  })
  for(const b of decoded.batches){
   const m=mats[b.m],id=b.id,range=b.r
+  // Replaced below by the full row on the tree side of the lane.
+  if(m.name==='车位白线'&&b.pos[2]>297&&b.pos[2]<304)continue
   const g=new T.BufferGeometry()
   // Remove only the old fixed pedestrian grille baked into the three gate batches.
   if(id==='GATE'&&['朱红','白模 · 主体','浅灰 · 暂估体块'].includes(m.name)){
@@ -1274,16 +1338,49 @@ export async function makeScene(canvas,onStage){
  buildEastGate(scene,pillars,mats.find(m=>m.name==='铺装'))
  const gold=mats.find(m=>m.name==='南门题金')
  if(gold){gold.color.set(0xffd379);gold.roughness=.32;gold.metalness=.26}
+ for(const tree of plan.tree_list){
+  if(tree[0]===-77&&tree[1]===-49)tree[1]=-52.65
+  if(tree[0]===-73&&tree[1]===-52)tree[1]=-54.1
+  if(tree[0]===-84&&tree[1]===-47)tree[1]=-48.5
+  if(tree[0]===-62&&tree[1]===-58)tree[1]=-59.7
+ }
  const forest=buildForest([
   ...plan.tree_list.filter(([x,z])=>!(x>145&&x<238&&z>285&&z<312&&x!==151.5||x>234&&x<238&&z>230&&z<=285)),
+  [66.8,294.3,7.6,0],[17,308.5,8.4,0],[31,308.5,8.6,0],[45,308.5,8.2,0],[59,308.5,8.5,0],
+  [-82,-32,6,3],[-74,-31.45,5.7,3],[-68,-31.65,5,1],[-59,-32,6,3],
   [179.55,289,8,0],[192,289,8,0],[233,305,8,0],[227,310,7,0],
   ...[239,249,265,277,290].map(z=>[224.2,z,7.4,0]),
   ...[155,174,193,213].map(x=>[x,313.5,8,0])
  ])
+ // White plaster returns around the classroom end wall at each west-block stair landing.
+ const plaster=mats.find(m=>m.name==='西楼白灰.191')
+ for(const z of [112.958,157.958,201.458,244.958]){
+  const endWall=new T.Mesh(new T.BoxGeometry(1.24,21.04,.32),plaster)
+  endWall.position.set(53.58,10.82,z-.11)
+  endWall.receiveShadow=true
+  scene.add(endWall)
+ }
+ const studios=buildStudios(scene,pillars)
  const classrooms=buildClassrooms(scene,plan.classrooms,wardrobe)
  encounter.people.push(...(classrooms.classmates||[]))
+ // Restore full paving width where the original path was clipped by the gym apron.
+ const bank=[[-81.5,-33.48],[-80.56,-33.03],[-79.64,-32.62],[-78.68,-32.2],[-77.68,-31.82],[-76.59,-31.51],[-75.52,-31.28],[-74.42,-31.14],[-73.34,-31.074],[-72.26,-31.09],[-71.12,-31.185],[-69.95,-31.38],[-68.82,-31.62],[-67.69,-31.89],[-66.56,-32.19],[-65.43,-32.49],[-64.3,-32.8],[-63.17,-33.13],[-62.04,-33.48],[-60.91,-33.84],[-59,-34.5]]
+ const paving=[],indices=[]
+ for(const [x,z] of bank){
+  const edge=z-bankOffset(x,z),i=paving.length/3
+  paving.push(x,.061,edge-.1,x,.061,edge+1.7)
+  if(i)indices.push(i-2,i-1,i,i,i-1,i+1)
+ }
+ const pathGeometry=new T.BufferGeometry()
+ pathGeometry.setAttribute('position',new T.Float32BufferAttribute(paving,3))
+ pathGeometry.setIndex(indices)
+ pathGeometry.computeVertexNormals()
+ const lakeside=new T.Mesh(pathGeometry,mats.find(m=>m.name==='风雨操场红砖道'))
+ lakeside.receiveShadow=true
+ scene.add(lakeside)
  lakeBridge(scene,pillars)
  buildHallExterior(scene,buildings,pillars,closeDetails,roads,plants.hall)
+ adminForecourt(scene,mats,pillars)
  detailGrounds(scene,plants)
  for(const porch of [adminPorch,westPorch,internationalPorch])buildPorch(scene,pillars,porch)
  plants.flush()
@@ -1467,6 +1564,7 @@ export async function makeScene(canvas,onStage){
     mesh.visible=bounds.distanceToPoint(camera.position)<range&&(!view||view.intersectsBox(bounds))
    }
    gate.update(t,dt,player,encounter.active)
+   for(const room of studios)room.visible=camera.position.distanceTo(room.position)<55
    time.value=t;sky.position.copy(camera.position);students.update(t,player,encounter.active);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);renderer.render(scene,camera)
  }}
 }

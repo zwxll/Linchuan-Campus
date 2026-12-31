@@ -1,3 +1,4 @@
+import {studios} from './studios.js'
 import {walkFloors} from './floors.mjs'
 import {campusClock} from './campus-clock.js'
 import {alumniBoard} from './alumni.js'
@@ -65,7 +66,7 @@ async function start(){
  const grid=new Uint8Array(gridBuf)
  const shop=plan.spots.find(s=>s[0]==='U01')
  if(shop)shop.splice(1,3,'校园超市',221.5,243)
- const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-41.5],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
+ const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-45.6],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
  const byId=Object.fromEntries(all.map(s=>[s[0],s]))
  const path=['ALL','GATE','GARDEN','HALL','STATUE','TEACH_E1','INFO','CANTEEN','LAKE','GYM','TRACK','TEACH_W2','POND','ADMIN']
  const land={TEACH_TB:[156,218],ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,31],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[43.8,302],STAND:[-123,131],FLAG:[105,89],U01:[230,243]}
@@ -974,8 +975,10 @@ async function start(){
   if(walking&&rm302?.inZone(focus))place='三教 302 · 3 层'
   else if(walking){
    const {x,y,z}=focus
+   const studio=studios.find(r=>Math.abs(y-r.y)<1.5&&x>65.3&&x<76.85&&z>r.door-9.3&&z<r.door+1)
    const area=areas.find(([,path])=>areaTest.isPointInPath(path,x,z))
-   if(area){
+   if(studio)place=studio.name+' · '+studio.address
+   else if(area){
     const id=area[0]
     place=byId[id][1]
     const room=plan.classrooms.find(r=>r[0]===id&&Math.abs(y-r[7])<1.5)
@@ -1010,7 +1013,15 @@ async function start(){
     if(id==='U01')u+=24
     c.fillStyle=id===current?'#146451':'#fffdf2';c.beginPath();c.roundRect(u-w/2,v-17,w,34,9);c.fill()
     c.fillStyle=id===current?'white':'#234b43';c.fillText(label,u,v)
-    dots.push([u,v,w,id])
+    dots.push([u,v,w,()=>go(id)])
+   }
+   for(const room of studios){
+    const x=2*(280+71),v=2*(300+room.door-4),w=c.measureText(room.name).width+16
+    c.fillStyle='#146451';c.beginPath();c.arc(x,v,6,0,2*pi);c.fill()
+    c.fillRect(x,v-1.5,15,3)
+    c.beginPath();c.roundRect(x+14,v-17,w,34,9);c.fill()
+    c.fillStyle='white';c.fillText(room.name,x+14+w/2,v)
+    dots.push([x+4+w/2,v,w+20,()=>enterStudio(room)])
    }
   }
   c.translate(2*(focus.x+280),2*(focus.z+300));c.rotate(-yaw)
@@ -1024,10 +1035,18 @@ async function start(){
   const [ox,oy]=toViewDelta(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2))
   const x=ox/scale+560,y=oy/scale+680
   const hit=dots.find(([u,v,w])=>Math.abs(u-x)<w/2&&Math.abs(v-y)<18)
-  if(hit)go(hit[3]);else{
+  if(hit)hit[3]();else{
    $('atlas').close();stop();const pos=nearest(x/2-280,y/2-300)
    if(walking)visit(current,true,pos);else{eyeOffset=null;focus.set(pos[0],2,pos[1]);dist=100}
   }
+ }
+ function enterStudio({id,name,address,y,door}){
+  stop();$('atlas').close()
+  visit(id,true,[71.2,door],false)
+  focus.set(71.2,y,door)
+  yaw=heading=id==='TEACH_W2'?-1.48:1.45
+  tilt=.065
+  toast('已到达'+address+' · '+name)
  }
  function go302(){
   stop();$('atlas').close()
@@ -1065,6 +1084,7 @@ async function start(){
  }
  const mapPlaces=[
   {name:'九班 · 三教302',keywords:'高三9班 三教 302',enter:go302},
+  ...studios.map(room=>({name:room.name+' · '+room.address,keywords:room.keywords,enter:()=>enterStudio(room)})),
   {name:'毕业留言板 · 南门',goTo:toBoard},
   ...all.map(([id,name])=>id==='HALL'?{id,name:name+' · 若士楼',enter:enterHall}:
     {id,name,enter:['GYM','CANTEEN'].includes(id)?()=>enterVenue(id):null})

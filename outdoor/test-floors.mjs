@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {modelGround,walkFloors} from './floors.mjs'
+import {extendAdminRoad,modelGround,walkFloors} from './floors.mjs'
 
 const read=path=>readFileSync(new URL(path,import.meta.url))
 const {decodeLCP3}=await import('data:text/javascript;base64,'+read('./model-codec.js').toString('base64'))
 const raw=gunzipSync(read('../docs/campus.bin'))
-const ground=modelGround(decodeLCP3(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength)))
+const decoded=decodeLCP3(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength))
+extendAdminRoad(decoded)
+const ground=modelGround(decoded)
 const grid=read('../build/outdoor/walk.bin')
 const {decks}=JSON.parse(read('../build/outdoor/plan.json'))
 const {surface,surfaceAt,base}=walkFloors(grid,decks,ground,()=>null)
@@ -21,6 +23,15 @@ for(const d of decks){
  const x=(d.x0+d.x1)/2+(d.rMin?(d.rMin+d.r)/2:0),z=(d.z0+d.z1)/2,y=(d.y0+(d.y1??d.y0))/2
  const h=surfaceAt(x,z,y)
  assert(h!==null&&Math.abs(h-y)<=.72,JSON.stringify(d))
+}
+
+// Concrete continues beyond both ends of the marked row to the school tower.
+for(const x of [8,32,61,64,66])for(const z of [302,303.5,305,306])assert.equal(surface(x,z),.035,`Admin road at ${x},${z}`)
+// Each parking bay opens to the clear lane in front of the administration building.
+for(let i=0;i<18;i++){
+ const x=10+2.75*(i+.5)
+ for(const z of [301,304,306])assert.equal(surface(x,z),.035)
+ assert.notEqual(surface(x,298),null)
 }
 
 // Administrative porch: front, east return and both legs of the switchback.
@@ -39,12 +50,19 @@ for(const [x,z,h] of [[62,253.6,.185],[62,253.2,.29],[62,252.8,.395],[62,252.4,.
 }
 
 // North lake bridge, including the two short flights up to the viewing platform.
-for(const [d,h] of [[0,.88],[2.48,.88],[2.8,.72],[3.3,.56],[7,.56],[9.5,.33],[9.9,.17]]){
+for(const [d,h] of [[0,.88],[2.48,.88],[2.8,.72],[3.3,.56],[7,.56],[10.5,.33],[10.9,.17]]){
  for(const sign of [-1,1]){
-  const x=-65+sign*d*2/Math.hypot(2,17.4),z=-41.5+sign*d*17.4/Math.hypot(2,17.4)
+  const x=-65+sign*d*2/Math.hypot(2,19.4),z=-45.6+sign*d*19.4/Math.hypot(2,19.4)
   assert(Math.abs(surface(x,z)-h)<.001,`Lake bridge at ${x},${z}`)
  }
 }
+
+// The old gym-side water is now dry, and the widened west arm is off limits.
+assert.equal(surface(-76,-49),null)
+for(const [x,z] of [[-77,-34.2],[-72,-33.6],[-67,-34.6],[-61,-35.8],[-56,-36.3],[-50,-35.9]]){
+ assert.notEqual(surface(x,z),null,`Gym lakeside path at ${x},${z}`)
+}
+assert.equal(surface(-65,-45.6),.88)
 
 let open=0
 for(let i=0;i<grid.length;i++){
