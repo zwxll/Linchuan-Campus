@@ -1,3 +1,4 @@
+import {studentHead,uniforms} from './avatar.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lesson} from './lesson.js'
 import * as T from 'three'
@@ -520,7 +521,72 @@ function colorGeo(g,hex){
  return out
 }
 
-export function buildClassrooms(scene,rooms){
+// Local origin at the stool, facing the blackboard (+X).
+function studyStudent(pose,choice){
+ const {shirt,shoulder,sleeve,pants}=uniforms[choice],summer=choice==='summer'
+ const parts=[],sleep=pose==='nap',standing=pose==='stand',desk=pose==='desk'
+ const white=0xf6f4ea,skin=0xffc499
+ const ball=(c,x,y,z,w,h,d,a=0)=>parts.push(colorGeo(new T.SphereGeometry(1,10,7).scale(w,h,d).rotateZ(a).translate(x,y,z),c))
+ const limb=(c,a,b,r)=>{
+  const start=new T.Vector3(...a),v=new T.Vector3(...b).sub(start),mid=start.addScaledVector(v,.5)
+  const g=new T.SphereGeometry(1,8,6).scale(r,v.length()/2+r*.48,r)
+  g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize()))
+  parts.push(colorGeo(g.translate(...mid),c))
+ }
+ const hip=standing?.9:.52,sx=sleep?.245:desk?.13:.045,sy=hip+(sleep?.33:.45)
+ const hx=sx+(sleep?.16:desk?.10:.055),hy=sy+(sleep?.115:.196)
+ ball(pants,0,hip,0,.13,.1,.174)
+ const length=Math.hypot(sx,sy-hip),lean=Math.atan2(-sx,sy-hip)
+ const rings=[ [.17,-.045],[.178,.01],[.157,.12],[.177,length-.129],[.19,length-.043],[.183,length-.015],[.134,length+.013],[.077,length+.035] ]
+ const torso=new T.LatheGeometry(rings.map(([r,y])=>new T.Vector2(r,y)),24).scale(.67,1,1)
+ parts.push(colorGeo(torso.rotateZ(lean).translate(0,hip,0),shirt))
+ limb(skin,[sx,sy,0],[hx,hy,0],.055)
+ ball(shoulder,sx,sy+.014,0,.086,summer?.033:.055,.096,lean)
+ if(!summer){
+  const zip=boxGeo(.008,length-.04,.009,.115,length/2-.01,0)
+  parts.push(colorGeo(zip.rotateZ(lean).translate(0,hip,0),white))
+ }
+ const {head,tail}=studentHead(desk||standing,standing?1:0,null,sleep)
+ if(desk)tail.rotation.x=.78
+ head.position.set(hx,hy,0)
+ head.rotation.set(0,-Math.PI/2,sleep?-1.42:desk?-.78:-.39,'ZYX')
+ head.updateMatrixWorld()
+ head.traverse(o=>{
+  if(!o.isMesh)return
+  const g=o.geometry.type==='SphereGeometry'&&o.geometry.parameters.widthSegments===24
+   ?new T.SphereGeometry(1,10,7):o.geometry.clone()
+  parts.push(colorGeo(g.applyMatrix4(o.matrixWorld),o.material.color))
+ })
+ for(const side of [-1,1]){
+  const z=side*.092,knee=[standing?0:.29,.485,z]
+  limb(pants,[0,hip,z],knee,.084)
+  limb(pants,knee,[standing?-.025:.245,.105,z],.072)
+  ball(white,standing?.016:.29,.063,z,.13,.062,.069)
+  limb(shoulder,[sx,sy-.006,side*.091],[sx,sy-.049,side*.169],.046)
+  if(summer&&!sleep)ball(white,sx+.067,sy-.013,side*.057,.017,.045,.033,.52)
+  const elbow=[sleep?.27:.185,desk||sleep?.8:hip+.296,side*.21]
+  const hand=sleep?[.344,.795,-side*.135]:desk?[.44,.78,side*.159]:[.357,hip+.437,side*.157]
+  limb(shoulder,[sx,sy-.029,side*.157],elbow,summer?.066:.073)
+  const cuff=hand.map((v,i)=>v+(elbow[i]-v)*.14)
+  limb(summer?skin:sleeve,elbow,summer?hand:cuff,summer?.045:.055)
+  if(!summer)ball(shoulder,...cuff,.049,.05,.05)
+  ball(skin,...hand,.046,.03,.025)
+  const [px,py,pz]=hand
+  if(sleep)continue
+  ball(skin,px-.017,py+.02,pz-side*.018,.025,.014,.015)
+  for(let i=0;i<4;i++)ball(skin,px+.032,py+.021-i*.013,pz-side*.012,.024,.007,.011)
+  const page=(c,x,y,w,h,d)=>{
+   const g=boxGeo(w,h,d,x,y,side*.077).rotateX(-side*.1).rotateZ(desk?0:1.03)
+   parts.push(colorGeo(g.translate(.39,desk?.77:hip+.46,0),c))
+  }
+  page(desk?0x277e84:0xb74d3b,0,0,.221,.012,.154)
+  page(0xfff8df,0,.013,.212,.016,.148)
+  for(let i=0;i<5;i++)page(0x7a8790,.065-i*.024,.022,.004,.002,.11)
+ }
+ return mergeGeometries(parts)
+}
+
+export function buildClassrooms(scene,rooms,wardrobe=[]){
  if(!rooms||!rooms.length)return {update(){},setTheme(){},hitsFurniture(){return false},room302:null}
  const fixedLeftMat=new T.MeshLambertMaterial({map:makeFixedLeftTex()})
  const fixedRightMat=new T.MeshLambertMaterial({map:makeFixedRightTex()})
@@ -736,7 +802,22 @@ export function buildClassrooms(scene,rooms){
  const slope=1.5/103.8
  const doorGap=(rc,x)=>Math.min(Math.abs(x-rc.doorBackX),Math.abs(x-rc.doorFrontX))
  const inStorey=(rc,y)=>y>=rc.baseY-.35&&y<rc.baseY+3.15
+ const classmates=[]
+ // Share each outfit across all room batches, without moving students on a season change.
+ const poses=['hold','desk','nap','stand'].map(name=>{
+  const models={autumn:studyStudent(name,'autumn')},meshes=[]
+  wardrobe.push(choice=>{
+   const geo=models[choice]??=studyStudent(name,choice)
+   for(const mesh of meshes)mesh.geometry=geo
+  })
+  return [name,models.autumn,meshes]
+ })
  for(const [bk,list] of byBld){
+  const talkRooms=new Set()
+  for(const level of new Set(list.map(r=>r[1]))){
+   const options=list.filter(r=>r[1]===level&&!(bk==='TEACH_W2'&&level===3&&r[2]===2))
+   talkRooms.add(options[Math.floor(Math.random()*options.length)])
+  }
   const bBox=new T.Box3()
   const winGroup=new T.Group(),mid=new T.Group()
   const boards=[],banners=[],bbLamps=[],speakers=[],switches=[],ctrlBoxes=[],cards=[],facades=[],rods=[],nCurtains=[],sCurtains=[],leds=[],sWins=[],nWins=[],transoms=[]
@@ -752,7 +833,7 @@ export function buildClassrooms(scene,rooms){
    const rcBoxes=[]
    // Avoid submitting the desks of the entire corridor for one visible room.
    const batch=is302?'302':floor+'-'+Math.floor((idx-1)/2)
-   if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],books:covers.map(()=>[]),pens:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[],shelves:[]})
+   if(!byFloor.has(batch))byFloor.set(batch,{bounds:new T.Box3(),midY:baseY+1.7,desks:[],stools:[],study:{hold:[],desk:[],nap:[],stand:[]},books:covers.map(()=>[]),pens:[],papers:[],bottles:[],bags:[],fans:[],acs:[],acFronts:[],lecterns:[],stands:[],pots:[],shelves:[]})
    const fl=byFloor.get(batch)
    fl.bounds.expandByPoint(new T.Vector3(x0,baseY,zN)).expandByPoint(new T.Vector3(x1,baseY+3.4,zS))
 
@@ -1052,6 +1133,23 @@ export function buildClassrooms(scene,rooms){
    const roomSeed=Number(bk.slice(-1))*100+floor*10+idx
    let state=roomSeed
    const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+   const bounds=new T.Box3(new T.Vector3(x0,baseY-.2,zN),new T.Vector3(x1,baseY+3.5,zS))
+   const seats=new Map()
+   const aisle=Math.floor(Math.random()*8)*9+3
+   if(!is302){
+    // Reserve an aisle seat for a reader, then sample other seats without replacement.
+    seats.set(aisle,Math.random()<.5?'hold':'desk')
+    const count=4+Math.floor(Math.random()*4)
+    while(seats.size<count){
+     const seat=Math.floor(Math.random()*72)
+     if(!seats.has(seat))seats.set(seat,seats.size===1?'nap':Math.random()<.5?'desk':'hold')
+    }
+    if(Math.random()<.35){
+     const z=zMid+Math.random()*3-1.5
+     fl.study.stand.push([x0+.44,baseY,z])
+     rcBoxes.push(new T.Box3(new T.Vector3(x0+.2,baseY,z-.25),new T.Vector3(x0+.87,baseY+1.8,z+.25)))
+    }
+   }
    const deskPitchZ=.84
    for(let row=0;row<8;row++){
     const dx=x0+2.33+row*.92
@@ -1073,6 +1171,13 @@ export function buildClassrooms(scene,rooms){
       }
       fl.desks.push([dx,baseY,dz,deskPitchZ])
       fl.stools.push([dx-.395+jx*.4,baseY,dz,jr])
+      const seat=row*9+blocks.indexOf(blk)*3+j,pose=seats.get(seat)
+      if(pose){
+       const pos=[dx-.395+jx*.4,baseY,dz]
+       fl.study[pose].push(pos)
+       if(seat===aisle&&talkRooms.has(rm))classmates.push({name:'同学',topic:pose==='desk'?'quiet':'reading',position:new T.Vector3(...pos),height:1.22,room:bounds})
+       continue
+      }
       const top=baseY+.743,side=rand()<.5?-1:1
       const pile=(s,count)=>{
        const x=dx+(rand()-.5)*.17,z=dz+s*(.279+rand()*.01)
@@ -1102,7 +1207,7 @@ export function buildClassrooms(scene,rooms){
     const crowd=room302.crowd=new T.Group()
     rm302Ctx.g302.add(crowd)
     const teacher=[lx+.42,baseY+.18,lz-.15]
-    const actors=room302.lesson=lesson(crowd,room302.pupils,teacher,room302.seat)
+    const actors=room302.lesson=lesson(crowd,room302.pupils,teacher,room302.seat,wardrobe)
     rcBoxes.push(new T.Box3(new T.Vector3(teacher[0]-.18,baseY,teacher[2]-.23),new T.Vector3(teacher[0]+.18,baseY+1.94,teacher[2]+.23)))
     for(const [id,name,label] of [['teacher','老师','向老师提问'],['peer','同桌','和同桌说话'],['seat','后排','坐下听课']]){
      const anchor=actors[id].clone()
@@ -1113,7 +1218,7 @@ export function buildClassrooms(scene,rooms){
    }
    // The corridor deck overlaps the wall. Only the two door reveals are passable.
    roomColliders.push({x0,x1,zN,baseY,wallZ,doorBackX,doorFrontX,floorBounds:fl.bounds,
-    bounds:new T.Box3(new T.Vector3(x0,baseY-.2,zN),new T.Vector3(x1,baseY+3.5,zS)),
+    bounds,
     boxes:rcBoxes,
    })
   }
@@ -1152,6 +1257,10 @@ export function buildClassrooms(scene,rooms){
   // Furniture batches span at most two rooms on the same floor.
   for(const fl of byFloor.values()){
    const desksGrp=new T.Group(),microGrp=new T.Group()
+   for(const [pose,geo,meshes] of poses){
+    const mesh=addInst(desksGrp,geo,furnVCMat,fl.study[pose],(im,i,pos)=>put(im,i,...pos))
+    if(mesh){mesh.name='study-'+pose;meshes.push(mesh)}
+   }
    addInst(desksGrp,shelfG,furnVCMat,fl.shelves,(im,i,[x,y,z])=>put(im,i,x,y,z))
    addInst(desksGrp,deskBodyG,furnVCMat,fl.desks,(im,i,[x,y,z,pitch])=>put(im,i,x,y,z,0,1.07,1,(pitch-.014)/.605)).name="student-desks"
    addInst(desksGrp,stoolBodyG,furnVCMat,fl.stools,(im,i,[x,y,z,r])=>put(im,i,x,y,z,r))
@@ -1190,7 +1299,7 @@ export function buildClassrooms(scene,rooms){
  let theme=0
 
  return {
-  room302,
+  room302,classmates,
   setTheme(i){
    theme=i
    ledMat.color.set(i===2?0xfff1c9:0xfff9ea)

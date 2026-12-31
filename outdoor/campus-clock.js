@@ -18,7 +18,7 @@ export function campusClock(setLight,toast){
  const rates=[...menu.querySelectorAll('[data-rate]')],samples=[...menu.querySelectorAll('[data-sound]')]
  const press=(button,value)=>button.setAttribute('aria-pressed',String(value))
  const slider=$('timeSlider'),run=$('runTime')
- let running=false
+ let weekday=0,running=false
  let active=false,automatic=false,rate=40,base=morning,anchor=0,shown=-1,timer
  let audio,gain,source,playing,request=0
  const volume=$('bellVolume')
@@ -114,6 +114,7 @@ export function campusClock(setLight,toast){
    bellStatus()
    const period=periodAt(minute),next=(period+1)%periods.length
    $('light').title='切换至'+names[next]+' · '+format(periods[next])
+   time.dataset.period=period
    setLight(period)
    slider.value=minute
    slider.setAttribute('aria-valuetext',format(minute))
@@ -174,7 +175,11 @@ export function campusClock(setLight,toast){
  $('later').onclick=()=>seek(Number(slider.value)+1)
  run.onclick=()=>{
   if(!active)setTime(true)
-  if(shown===finish)seek(morning)
+  if(shown===finish){
+   weekday=(weekday+1)%7
+   $('schoolDay').textContent='周'+'一二三四五六日'[weekday]
+   seek(morning)
+  }
   base=now()
   anchor=performance.now()
   running=!running

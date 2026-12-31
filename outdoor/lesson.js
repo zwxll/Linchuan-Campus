@@ -1,7 +1,8 @@
+import {uniforms} from './avatar.js'
 import * as T from 'three'
 
 // Local +X faces the blackboard. Batch the class into one draw call.
-export function lesson(group,students,teacher,seat){
+export function lesson(group,students,teacher,seat,wardrobe){
  const parts=[],heads=[],arms=[],navy=0x243858,white=0xf5f5ef,ink=0x211d21
  const part=(c,x,y,z,w,h,d,angle=0)=>{
   const obj=new T.Object3D()
@@ -13,20 +14,20 @@ export function lesson(group,students,teacher,seat){
   const sign=standing?-1:1,h=standing?1.59:1.18+.035*Math.sin(i*7)
   const skin=[0xffd4af,0xeac09f,0xf3c9a6][i%3],hair=i%4?ink:0x392929
   const at=(c,a,b,d,...size)=>part(c,x+sign*a,y+b,z+d,...size)
-  const shirt=standing?0x88aec6:white
+  const shirt=standing?0x88aec6:'shirt',pants=standing?navy:'pants'
   const hip=standing?.89:.51
   at(shirt,.018,(hip+h-.15)/2,0,.139,(h-hip-.07)/2,.204,-sign*.09)
-  at(navy,0,hip,0,.14,.09,.185)
+  at(pants,0,hip,0,.14,.09,.185)
   at(skin,.042,h-.16,0,.069,.092,.072)
-  at(navy,.036,h-.201,0,.098,.036,.111)
+  at(standing?navy:'shoulder',.036,h-.201,0,.098,.036,.111)
   for(const s of [-1,1]){
-   if(!standing)at(navy,.14,.51,s*.095,.235,.074,.078)
-   at(navy,standing?0:.285,hip/2,s*.095,.074,hip/2,.072)
+   if(!standing)at(pants,.14,.51,s*.095,.235,.074,.078)
+   at(pants,standing?0:.285,hip/2,s*.095,.074,hip/2,.072)
    at(standing?ink:white,standing?.04:.32,.064,s*.095,.137,.057,.069)
-   at(shirt,.051,h-.34,s*.195,.071,.172,.071,-sign*.29)
-   at(standing?shirt:navy,.069,h-.414,s*.197,.069,.035,.072)
+   at(standing?shirt:'shoulder',.051,h-.34,s*.195,.071,.172,.071,-sign*.29)
+   at(standing?shirt:'shoulder',.069,h-.414,s*.197,.069,.035,.072)
    if(standing&&s===1)continue
-   at(skin,.192,h-.425,s*.177,.161,.052,.05,sign*.16)
+   at(standing?skin:{skin},.192,h-.425,s*.177,.161,.052,.05,sign*.16)
    at(skin,.324,h-.40,s*.117,.07,.04,.051)
    if(!standing&&s===1)arms.push(at(navy,.322,h-.365,.11,.012,.094,.012,.35))
   }
@@ -56,7 +57,14 @@ export function lesson(group,students,teacher,seat){
              part(0xffd4af,-.18,.245,.20,.053,.075,.047),
              part(white,-.19,.32,.21,.012,.064,.012))
  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,12,9),new T.MeshStandardMaterial({roughness:.85}),parts.length)
- parts.forEach(({c},i)=>mesh.setColorAt(i,new T.Color(c)))
+ wardrobe.push(choice=>{
+  const suit=uniforms[choice],color=new T.Color()
+  parts.forEach(({c},i)=>{
+   const value=c.skin?(choice==='summer'?c.skin:suit.sleeve):suit[c]??c
+   mesh.setColorAt(i,color.set(value))
+  })
+  mesh.instanceColor.needsUpdate=true
+ })
  const moving=[]
  parts.forEach(({obj},i)=>{
   if(obj.parent||arms.includes(obj))moving.push([obj,i])

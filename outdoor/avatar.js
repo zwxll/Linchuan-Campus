@@ -41,7 +41,7 @@ function limb(p,c,r){
 }
 function taperLimb(p,c,rA,rB,trim){
  // Shape the fabric over the thigh, calf and forearm, keeping joint radii matched.
- const geo=new T.CylinderGeometry(rB,rA,1,12,6)
+ const geo=new T.CylinderGeometry(rB,rA,1,trim?.segments||12,6)
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
   const u=pos.getY(i)+.5,k=1+(c===ink?.17:.09)*Math.sin(pi*u)*(1.4-u)
@@ -61,13 +61,18 @@ function taperLimb(p,c,rA,rB,trim){
    const summer=choice==='summer'
    const color=choice==='winter'?c:part==='leg'?(summer?navy:coal):summer?skin:coal
    m.material=end.material=fabric(color)
+   if(trim.trousers)m.visible=choice!=='winter'
+   const width=part==='leg'?1:summer?.66:choice==='winter'?.84:1
+   m.scale.x=m.scale.z=width
+   end.scale.setScalar(rB*width)
    seam.visible=choice!=='winter'&&(!summer||part==='leg')
    seam.material=fabric(summer?white:sunflower)
   })
  }
  return (a,b)=>{
+  if(trim?.trousers&&!m.visible){trim.trousers.fit(trim.side,a,b);end.position.copy(b);return}
   m.position.lerpVectors(a,b,.5)
-  m.scale.set(1,a.distanceTo(b),1)
+  m.scale.y=a.distanceTo(b)
   m.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
   if(trim)alignSeam(m)
   end.position.copy(b)
@@ -87,16 +92,61 @@ function cube(p,c,x,y,z,w,h,d,part){
 function arc(p,c,r,points,part){
  return tag(mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new V(...a))),16,r,8),c),part)
 }
-function backpack(torso,girl,tw,td,bagStyle=0){
+// Soft-sided canvas compartments, rounded at the crown and flatter at the base.
+function navyPack(pack){
+ const navy=0x273851,edge=0x152338,brass=0xe6c48b
+ function pocket(c,x,y,z,w,h,d){
+  const g=new T.SphereGeometry(1,40,28),p=g.attributes.position
+  const round=(v,k)=>Math.sign(v)*Math.abs(v)**k
+  for(let i=0;i<p.count;i++){
+   const a=p.getY(i),t=round(a,a>0?.63:.38)
+   const b=a>0?Math.max(0,1-a*a)**.15:1
+   p.setXYZ(i,w*round(p.getX(i),.44)*b*(1-.06*t),h*t,d*round(p.getZ(i),.48))
+  }
+  g.computeVertexNormals()
+  mesh(pack,g,c,x,y,z)
+ }
+ pocket(navy,0,0,.06,.159,.197,.08)
+ pocket(0x30435f,0,-.013,.131,.137,.161,.047)
+ pocket(0x283a56,0,-.09,.155,.135,.085,.048)
+ arc(pack,edge,.009,[[-.043,.172,.035],[-.033,.222,.035],[.032,.222,.035],[.043,.172,.035]])
+ arc(pack,edge,.004,[[-.13,-.008,.165],[-.124,.079,.156],[-.083,.132,.152],[0,.144,.151],[.083,.132,.152],[.124,.079,.156],[.13,-.008,.165]])
+ arc(pack,edge,.004,[[-.126,-.021,.184],[0,-.018,.197],[.126,-.021,.184]])
+ function pull(x,y,z){
+  oval(pack,brass,x,y,z,.0055,.007,.004)
+  mesh(pack,new T.TorusGeometry(.005,.0016,6,12),brass,x,y-.014,z+.004).scale.y=2
+ }
+ for(const s of [-1,1]){
+  pocket(edge,s*.151,-.085,.055,.028,.087,.068)
+  pull(s*.012,.149,.156)
+ }
+ pull(-.093,-.019,.199)
+ pull(.132,.019,.163)
+ const charm=add(pack,undefined,.133,0,.172)
+ bar(charm,brass,.002,[0,0,0],[.014,-.033,.026])
+ const chick=add(charm,undefined,.016,-.059,.046)
+ oval(chick,0xffc531,0,0,0,.039,.036,.034)
+ for(const s of [-1,1]){
+  oval(chick,0xffaf19,s*.036,-.006,0,.01,.017,.013).rotation.z=s*.42
+  oval(chick,0x382519,s*.014,.007,.031,.0038,.005,.003)
+  oval(chick,0xff8b1d,s*.012,-.034,.007,.008,.004,.009)
+ }
+ oval(chick,0xff8215,0,-.002,.034,.009,.005,.006)
+ batchRigidParts(chick)
+ return charm
+}
+function backpack(torso,girl,tw,td,bagStyle=0,detailed=false){
  const backZ=.232*td
  const mainC=girl?0xf1e8dc:0x243854
  const subC=girl?0xe27d6e:0x1b2b42
  const trimC=girl?0xc8d2dc:0xd9b37c
  const strapC=girl?0xe6d9c7:0x1e2f47
  const bottleC=girl?0xf2a7b4:0x5fb6a6
- const pack=add(torso,undefined,0,.24,backZ)
+ const pack=add(torso,undefined,0,.24,detailed?backZ-.015:backZ)
  const w=girl?.245:.275,h=.315,d=.125
- if(bagStyle===1){
+ let charm=null
+ if(detailed)charm=navyPack(pack)
+ else if(bagStyle===1){
   // Compact square canvas daypack with top flap & twin vertical front straps.
   cube(pack,mainC,0,-.01,.058,w*.94,h*.90,d*.92,'bagMain')
   cube(pack,subC,0,h*.28,.078,w*.97,.12,d*.88,'bagSub')
@@ -130,24 +180,42 @@ function backpack(torso,girl,tw,td,bagStyle=0){
   arc(pack,strapC,.0095,[[-.044,.148,.042],[-.036,.198,.042],[0,.208,.042],[.036,.198,.042],[.044,.148,.042]],'bagStrap')
   for(const s of [-1,1])tag(oval(pack,subC,s*sw*.455,-.072,.052,.024,.068,.044),'bagSub')
  }
- const bottle=tag(mesh(pack,new T.CylinderGeometry(.024,.024,.125,14),bottleC,w*.485,-.03,.054),'bottle')
- mesh(pack,new T.CylinderGeometry(.026,.026,.022,14),white,w*.485,.04,.054)
+ if(!detailed){
+  const bottle=tag(mesh(pack,new T.CylinderGeometry(.024,.024,.125,14),bottleC,w*.485,-.03,.054),'bottle')
+  mesh(pack,new T.CylinderGeometry(.026,.026,.022,14),white,w*.485,.04,.054)
+ }
  // Contoured shoulder straps wrapping seamlessly over shoulders and front chest.
  for(const s of [-1,1]){
-  arc(torso,strapC,.0185,[
+  const strap=arc(torso,strapC,detailed?.028:.0185,[
    [s*.098*tw,.395,backZ+.018],
-   [s*.118*tw,.495,backZ*.22],
-   [s*.132*tw,.485,-.06*td],
-   [s*.132*tw,.39,-.19*td-.012],
-   [s*.148*tw,.27,-.164*td-.012],
+   [s*(detailed?.142:.118)*tw,detailed?.509:.495,backZ*.22],
+   [s*(detailed?.15:.132)*tw,detailed?.497:.485,-.06*td],
+   [s*(detailed?.145:.132)*tw,.39,-.19*td-(detailed?.002:.012)],
+   [s*.148*tw,.27,-.164*td-(detailed?.004:.012)],
    [s*.19*tw,.17,-.10*td],
-   [s*.232*tw,.125,0],
+   [s*(detailed?.211:.232)*tw,.125,0],
    [s*.112*tw,.105,backZ+.018],
   ],'bagStrap')
+  if(detailed){
+   // Flatten the padded straps against the chest, taper to webbing at the waist.
+   const g=strap.geometry,p=g.attributes.position,{path,tubularSegments,radialSegments}=g.parameters
+   for(let j=0;j<=tubularSegments;j++){
+    const t=j/tubularSegments,c=path.getPointAt(t),axis=path.getTangentAt(t)
+    const across=new V(1,0,0).projectOnPlane(axis).normalize(),v=new V()
+    for(let k=0;k<=radialSegments;k++){
+     const i=j*(radialSegments+1)+k
+     v.fromBufferAttribute(p,i).sub(c)
+     const pad=.55*(1-T.MathUtils.smoothstep(t,.48,.66))
+     const width=v.dot(across)*pad
+     v.multiplyScalar(.42).addScaledVector(across,width).add(c)
+     p.setXYZ(i,v.x,v.y,v.z)
+    }
+   }
+   g.computeVertexNormals()
+  }
  }
  // Cute dangling charm on girl's or sporty backpack.
- let charm=null
- if(girl||bagStyle===2){
+ if(!detailed&&(girl||bagStyle===2)){
   charm=add(pack,undefined,-w*.46,-.01,.115)
   bar(charm,trimC,.003,[0,0,0],[0,-.042,0])
   tag(oval(charm,0xffd058,0,-.056,0,.022,.022,.010),'hairAcc')
@@ -188,7 +256,7 @@ function cycle(root){
  frame.traverse(o=>{o.userData.bike=true})
  return {frame,fork,wheels,pedals}
 }
-function jacketHood(torso,tw,td){
+function jacketHood(torso,tw,td,largePack){
  // Cross sections from the neckline through the lining, over the lip and down the back.
  const rows=[
   [.103,.529,.046],[.131,.511,.111],[.145,.471,.17],
@@ -202,7 +270,7 @@ function jacketHood(torso,tw,td){
    const a=(i/n-.5)*pi,c=Math.cos(a),x=Math.sin(a)
    const fold=.008*Math.sin(3*a)**2*c
    const drop=1-Math.pow(1-c,2)
-   const v=new V(.88*width*tw*x,.528+.73*(y-.528)*drop+fold*.5,.008+(.91*z+.232*(td-.66))*c-fold)
+   const v=new V(.88*width*tw*x,.514+(largePack?.4:.73)*(y-.514)*drop+fold*.5,.008+(.91*z+.232*(td-.66))*c-fold)
    points.push(...v.toArray())
    if(j===5)edge.push(v)
    if(i===n/2&&j>=5)seam.push(v)
@@ -222,7 +290,8 @@ function jacketHood(torso,tw,td){
 const phalanx=new T.CapsuleGeometry(1,2,5,12)
 function studentHand(torso,s){
  const hand=add(torso)
- oval(hand,skin,0,.006,0,.024,.053,.044)
+ hand.scale.set(1.08,1.16,.94)
+ oval(hand,skin,0,.006,0,.026,.058,.043)
  oval(hand,skin,-s*.009,.005,-.022,.02,.036,.024)
  const thumb=add(hand,undefined,-s*.014,.021,-.03)
  oval(thumb,skin,0,-.021,0,.014,.034,.014)
@@ -245,12 +314,13 @@ function studentHand(torso,s){
 }
 // Bake rigid parts in their parent's local space. Animated subgroups stay independent.
 const uniformParts=new T.MeshStandardMaterial({vertexColors:true,roughness:.74})
-function batchRigidParts(parent){
+export function batchRigidParts(parent){
  // Keep the double-sided shoulder panels, hood and nested lapel trim separate.
  const parts=parent.children.filter(o=>o.isMesh&&!o.children.length&&o.material.side===T.FrontSide&&o.geometry.attributes.uv)
  const geometries=parts.map(o=>{
   o.updateMatrix()
   const g=o.geometry.clone().applyMatrix4(o.matrix)
+  if(g.attributes.color)return g
   const color=new T.BufferAttribute(new Float32Array(g.attributes.position.count*3),3)
   for(let i=0;i<color.count;i++)o.material.color.toArray(color.array,i*3)
   g.setAttribute('color',color)
@@ -261,9 +331,14 @@ function batchRigidParts(parent){
 }
 // Classic uniforms share the student skeleton and the existing backpack.
 const navy=0x141c32,coal=0x202126,sunflower=0xffd316
+export const uniforms={
+ summer:{shirt:white,shoulder:navy,sleeve:navy,pants:navy},
+ autumn:{shirt:sunflower,shoulder:coal,sleeve:coal,pants:coal},
+ winter:{shirt:lime,shoulder:green,sleeve:lime,pants:ink}
+}
 function classicJersey(torso,tw,td,summer){
  const top=add(torso),base=summer?white:sunflower,dark=summer?navy:coal
- const rings=[[-.079,.218],[-.035,.226],[.13,.205],[.23,.219],[.32,.232],[.405,.23],[.47,.194],[.508,.118],[.514,.082]]
+ const rings=[[-.079,.204],[-.035,.211],[.13,.188],[.23,.203],[.32,.22],[.405,.226],[.47,.194],[.508,.118],[.514,.082]]
  profile(top,base,[[-.08,0],...rings,[.515,0]].map(([y,r])=>[y,r*tw]),td)
  // Raglan panels wrap around the shoulders from the underarm up to the collar.
  for(const side of [-1,1]){
@@ -306,78 +381,258 @@ function classicJersey(torso,tw,td,summer){
  }
  return top
 }
-function student(root,girl,view,style=0,wardrobe){
- const tw=girl?.86:.94,td=girl?.61:.66
- const torso=add(root),bike=cycle(root)
- const hair=girl?0x2f212c:0x211d26
- const winter=add(torso)
- let outfit='winter'
- profile(winter,lime,[[-.085,0],[-.08,.22*tw],[-.04,.229*tw],[.13,.204*tw],[.22,.221*tw],[.32,.234*tw],[.34,0]],td)
- profile(winter,ink,[[-.088,0],[-.082,.22*tw],[-.052,.228*tw],[-.045,0]],td+.004)
- profile(winter,green,[[.285,0],[.305,.236*tw],[.405,.234*tw],[.485,.186*tw],[.515,.118*tw],[.52,0]],td+.015)
- profile(winter,white,[[.288,0],[.296,.239*tw],[.312,.239*tw],[.318,0]],td+.017)
- jacketHood(winter,tw,td)
- bar(winter,0x6aa331,.0075,[0,-.05,-.234*td-.006],[0,.48,-.22*td-.008])
- // Zipper pull and slanted pocket welts.
- oval(winter,metal,0,.445,-.22*td-.016,.012,.025,.007)
- for(const s of [-1,1])bar(winter,0x76ad33,.006,[s*.117,.045,-.196*td],[s*.165,.154,-.160*td])
- // Circular teal-and-white school crest on left chest.
- oval(winter,white,-.105*tw,.398,-.218*td-.012,.038,.038,.010)
- oval(winter,0x179c98,-.105*tw,.398,-.224*td-.012,.028,.028,.008)
- oval(winter,white,-.105*tw,.398,-.229*td-.012,.010,.018,.004)
- const tops={winter,summer:classicJersey(torso,tw,td,true),autumn:classicJersey(torso,tw,td,false)}
- // NPCs are rendered as individual instances, so set visibility on each mesh.
- wardrobe.push(choice=>{
-  outfit=choice
-  for(const [id,group] of Object.entries(tops))group.traverse(o=>o.visible=id===choice)
- })
- // Backpack worn on torso back with contoured straps & optional charm.
- const bag=backpack(torso,girl,tw,td,style)
- // Natural neck & sculpted head.
- mesh(torso,new T.CylinderGeometry(.062,.072,.13,16),skin,0,.555,0)
- const head=add(torso,undefined,0,.726,-.012)
- head.scale.set(.64,.68,.72)
- oval(head,skin,0,-.01,-.005,.175,.207,.171)
- oval(head,skin,0,-.034,-.166,.018,.038,.022)
- oval(head,0xe4a57b,0,-.052,-.18,.021,.014,.015)
- const lids=add(head,undefined,0,-.008,0)
- if(view)add(head,view,0,-.01,-.166)
- // Clean layered hair silhouette with 3 distinct boy & 3 distinct girl styles.
- tag(oval(head,hair,0,.065,.038,.200,.196,.182),'hair')
- tag(oval(head,hair,0,.134+(style===1&&!girl?.018:0),-.028,.194+(style===2?.014:0),.132+(style===1&&!girl?.018:0),.162),'hair')
- tag(oval(head,hair,0,-.01,.095,.166,.122,.092),'hair')
- if(!girl&&style===1){
-  // Slightly taller textured front-swept spiky crown.
-  tag(oval(head,hair,-.045,.205,-.065,.068,.062,.095),'hair').rotation.set(-.35,0,.32)
-  tag(oval(head,hair,.035,.212,-.075,.072,.056,.092),'hair').rotation.set(-.38,0,-.24)
-  tag(oval(head,hair,0,.192,-.122,.095,.052,.064),'hair').rotation.x=-.45
- }else if(!girl&&style===2){
-  // Fuller fluffy side-parted volume.
-  tag(oval(head,hair,-.058,.168,-.045,.138,.098,.146),'hair')
-  tag(oval(head,hair,.085,.142,-.055,.118,.082,.128),'hair')
+// Sculpt the boy's profile in horizontal sections (half-width, height, front).
+function studentFace(){
+ const contour=new T.CatmullRomCurve3([
+  [0,.205,0],[.106,.166,-.114],[.146,.106,-.155],[.153,.05,-.169],
+  [.152,.022,-.172],[.151,-.009,-.163],[.154,-.034,-.166],
+  [.151,-.058,-.168],[.143,-.078,-.169],[.136,-.093,-.169],
+  [.129,-.106,-.1685],[.122,-.118,-.168],[.112,-.132,-.167],
+  [.1,-.145,-.167],[.083,-.157,-.165],[.062,-.169,-.157],
+  [.041,-.176,-.138],[.021,-.179,-.12],[0,-.18,-.093]
+ ].map(v=>new V(...v)),false,'catmullrom')
+ const n=128,rows=90
+ const g=new T.SphereGeometry(1,n,rows),p=g.attributes.position
+ const colors=[],base=new T.Color(0xf1b99b),tint=new T.Color()
+ const lip=new T.Color(0xb9615b),shadow=new T.Color(0x582c25)
+ for(let j=0;j<=rows;j++){
+  const {x:w,y,z:front}=contour.getPoint(j/rows)
+  const jaw=T.MathUtils.smoothstep(-y,.098,.18),center=.015-.108*jaw
+  const rear=(.15-.052*T.MathUtils.smoothstep(-y,.041,.117))*Math.sqrt(Math.max(0,1-((y-.0125)/.1925)**2))
+  for(let i=0;i<=n;i++){
+   // Concentrate vertices down the midline for the bridge, philtrum and lips.
+   const angle=pi-i*2*pi/n,a=angle-.55*Math.sin(angle),f=Math.cos(a)
+   const x=Math.sin(a)*w*.924,u=Math.abs(x)
+   let z=center+(f>0?(front-center)*(1-(1-f)**1.25):-rear*f)
+   tint.copy(base)
+   if(f>0&&j>0&&j<rows){
+    const bump=(cx,cy,rx,ry)=>Math.exp(-(((u-cx)/rx)**2+((y-cy)/ry)**2))
+    const socket=bump(.062,-.007,.045,.022),cheek=bump(.081,-.052,.044,.037)
+    z+=.01*socket-.003*cheek-.005*bump(.057,.022,.05,.016)
+    // Nasal bridge, rounded tip, wings and nostrils.
+    const nostril=bump(.018,-.071,.0075,.0038)
+    z-=.011*bump(0,-.009,.023,.05)+.021*bump(0,-.045,.02,.033)
+     +.013*bump(0,-.062,.022,.015)+.009*bump(.022,-.065,.013,.012)-.0015*nostril
+    const line=-.112+.003*Math.min(1,u/.044)**2+.0006*Math.sin(u*119)
+    const upper=bump(0,line+.005,.036,.0055),lower=bump(0,line-.006,.033,.0055)
+    const seam=bump(0,line,.046,.0021)
+    z-=.009*bump(0,-.109,.055,.027)+.005*upper+.005*lower-.001*seam+.001*bump(.009,-.092,.008,.011)+.0055*bump(0,-.151,.055,.02)
+    tint.multiplyScalar(1-.13*socket-.055*bump(.062,-.024,.031,.007)-.06*bump(0,-.13,.035,.007))
+    tint.g*=1-.12*cheek-.09*bump(0,-.062,.032,.023)
+    tint.b*=1-.08*cheek
+    tint.lerp(lip,Math.min(1,1.58*upper+1.31*lower)).lerp(shadow,Math.min(1,1.46*seam+.85*nostril))
+   }
+   p.setXYZ(j*(n+1)+i,x,y+.009*jaw+.037*jaw*T.MathUtils.smoothstep(z,-.148,.035),z)
+   colors.push(tint.r,tint.g,tint.b)
+  }
  }
- for(let i=-2;i<=2;i++){
-  const x=i*.042
-  const bTilt=girl?(style===2?.14:-.38):(style===2?-.32:style===1?.38:.24)
-  tag(oval(head,hair,x,.118+Math.abs(i)*.007,-.154+i*i*.008,.048+(style===2?.008:0),.092+(style===2?.012:0),.038),'hair').rotation.z=bTilt
+ g.computeVertexNormals()
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ return g
+}
+
+// Sweep flattened locks from a shallow off-centre part. Each follows a curve
+// over the skull, then pulls away again at the tip.
+function sweptHair(head){
+ const hair=0x241c20
+ const shell=new T.SphereGeometry(1,72,26)
+ const p=shell.attributes.position
+ for(let i=0;i<p.count;i++){
+  const a=(.5-shell.attributes.uv.getX(i))*2*pi,u=1-shell.attributes.uv.getY(i)
+  const f=Math.cos(a),edge=.147*T.MathUtils.smoothstep(f,.2,.9)-.115*T.MathUtils.smoothstep(-f,.2,.85)+.007*Math.sin(8*a)+.036*Math.exp(-((f/.27)**2))
+  const v=u*Math.acos((edge-.02)/.214),r=u===1?0:Math.sin(v)
+  const wave=.006*Math.sin(a*16+3*Math.sin(4*v))*r
+  p.setXYZ(i,(.166+wave)*r*Math.sin(a),u===1?.02:.02+.222*Math.cos(v),.012-(.192+wave)*r*f)
+ }
+ shell.computeVertexNormals()
+ mesh(head,shell,hair)
+ function lock(points,width,depth){
+  const path=new T.CatmullRomCurve3(points.map(v=>new V(...v)))
+  const g=new T.SphereGeometry(1,12,17),pos=g.attributes.position
+  const colors=[],base=new T.Color(0x302528)
+  for(let j=0;j<=17;j++){
+   const t=j/17,center=path.getPoint(t),dir=path.getTangent(t)
+   const across=center.clone().cross(dir).normalize()
+   const normal=dir.clone().cross(across)
+   const radius=Math.sin(pi*t)**.85*(1.44-1.17*t)
+   for(let k=0;k<=12;k++){
+    const a=-k*pi/6+.26*Math.sin(6*t),groove=.89+.11*Math.sin(5*a+2*t)
+    const v=center.clone().addScaledVector(across,width*radius*Math.cos(a))
+     .addScaledVector(normal,depth*radius*Math.sin(a)*groove)
+    pos.setXYZ(j*13+k,v.x,v.y,v.z)
+    const light=(.62+.36*Math.sin(a*5+2*t)+.25*Math.sin(a))*(.43+.83*Math.sin(pi*t))
+    colors.push(base.r*light,base.g*light,base.b*light)
+   }
+  }
+  g.computeVertexNormals()
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  mesh(head,g,hair)
  }
  for(const s of [-1,1]){
-  oval(head,skin,s*.17,-.016,0,.032,.046,.028)
-  oval(head,0xd99570,s*.187,-.015,-.014,.013,.026,.011)
-  if(girl){
-   const lockH=style===2?.165:.115
-   const lock=tag(oval(head,hair,s*(style===2?.168:.156),style===2?-.075:-.025,style===2?-.025:-.068,style===2?.040:.026,lockH,.052),'hair')
-   lock.rotation.z=s*(style===2?-.08:.10)
-  }else{
-   tag(oval(head,hair,s*.162,style===2?.008:.024,-.045,.026,style===2?.084:.056,.054),'hair')
+  // Part at the upper right, then sweep back over the temples.
+  const d=s<0?.012:-.006
+  for(let j=0;j<6;j++){
+   const z=-.12+j*.045,w=.006*Math.sin(j*5+s)
+   lock([[.024,.164,z],[s*(.057+w),.207+d+w,z-.016],
+    [s*(.123+w),.173+d-.009*j,z+.02],[s*(.153+w),.131-.011*j,z+.055],
+    [s*(.148-j*.011),.071-.008*j,z+.061]],.062-j*.004,.027+w)
   }
-  // Bright glossy eyes with twin catchlights, eyebrows & soft blush cheeks.
-  oval(lids,0xfffdf6,s*.066,0,-.156,.028,.016,.012)
-  oval(lids,0x1f1713,s*.066,-.002,-.166,.014,.015,.008)
-  oval(lids,white,s*.062,.004,-.173,.0045)
-  oval(lids,white,s*.073,-.009,-.172,.0028)
-  tag(bar(head,hair,.0065,[s*.044,.035,-.158],[s*.086,.038+(girl?.006:0),-.150]),'hair')
-  oval(head,0xf2ab86,s*.099,-.059,-.131,.023,.009,.006)
+  for(let j=0;j<6;j++){
+   const y=.128-.017*j,w=.013*Math.cos(5*j+s)
+   lock([[s*.084,y,-.128],[s*(.144+w*.4),y+w,-.079+j*.009],
+    [s*(.162+w*.45),y+.021+w,-.023+j*.014],[s*.153,y+.008+w-j*.01,.071],
+    [s*(.112+w),y-.042-j*.011,.132],[s*.066,y-.099-j*.001,.111]],.041+w,.013)
+  }
+  lock([[s*.088,.14,-.118],[s*.143,.072,-.105],[s*.158,.024,-.046],[s*.154,.051,.013]],.026,.013)
+  lock([[s*.13,.101,-.066],[s*.157,.037,-.069],[s*.149,-.045,-.045]],.023,.011)
+  for(let j=0;j<5;j++){
+   const w=.009*Math.sin(j*5+s),x=.02+s*(.027+j*.016)
+   lock([[.02,.157,-.09],[x,.191+d+w,-.146+j*.008],
+    [x+s*(.024+w),.121+d+w,-.192+j*.017],[x+s*(.051-w),.063+w,-.17+j*.018],
+    [x+s*.079,.044+w+j*.011,-.12+j*.029]],.042+w,.022+w)
+  }
+  lock([[s*.059,.134,-.165],[s*.104,.056,-.142],[s*.155,.016,-.109],[s*.167,.048,-.019]],.028,.014)
+ }
+ lock([[.047,.206,-.06],[-.007,.224,-.081],[-.092,.174,-.13],[-.158,.12,-.075],[-.146,.063,.022]],.034,.015)
+ lock([[.031,.159,-.104],[.075,.207,-.11],[.126,.153,-.119],[.158,.111,-.057],[.164,.09,.036]],.023,.012)
+ lock([[.015,.202,-.086],[-.035,.171,-.182],[-.049,.094,-.204],[-.022,.044,-.196],[-.014,.017,-.178]],.02,.012)
+ lock([[.013,.195,-.107],[.041,.165,-.178],[.024,.114,-.199],[.021,.077,-.192],[.044,.048,-.183]],.015,.009)
+ lock([[.024,.188,-.126],[.057,.117,-.189],[.048,.061,-.191],[.029,.035,-.172]],.012,.009)
+ lock([[-.015,.183,-.125],[-.074,.095,-.17],[-.053,.061,-.191],[-.041,.018,-.18]],.015,.01)
+ for(let j=-6;j<=6;j++){
+  const x=j*.022,z=.182-x*x*3,w=.009*Math.cos(j*5)
+  lock([[0,.198,.016],[x*.66-.024,.187+w,z-.064],[x+.019,.123+w,z+.008],
+   [x-.016,.044+w,z+.021],[x*.96,-.043+w,z+.01],[x*.67,-.109+Math.abs(x)*.39+w,z-.083]],.043+w,.018)
+ }
+}
+
+function maleHead(view){
+ const head=new T.Group()
+ head.scale.set(.519,.53,.54)
+ mesh(head,studentFace(),skin,0,0,0)
+ const lids=add(head,undefined,0,-.01,0)
+ add(head,view,0,-.01,-.166)
+ sweptHair(head)
+ for(const s of [-1,1]){
+  // Outer rim, inner fold and tragus.
+  oval(head,0xe2a98b,s*.14,-.026,.006,.022,.05,.03).rotation.x=.34
+  oval(head,0xbf7f65,s*.156,-.024,.005,.01,.029,.021).rotation.x=.34
+  arc(head,0xf0b795,.006,[[s*.157,-.056,-.005],[s*.164,-.04,.02],[s*.165,-.009,.032],
+   [s*.162,.011,.024],[s*.16,.012,.004],[s*.16,.002,-.01],[s*.159,-.01,-.001]])
+  arc(head,0xe3a17d,.004,[[s*.164,-.043,0],[s*.169,-.026,.014],[s*.168,-.008,.014],[s*.165,-.006,.006]])
+  oval(head,0xe8a985,s*.158,-.029,-.011,.007,.009,.007)
+  // The lids taper into the socket at both corners.
+  const upper=[],crease=[],lower=[]
+  const eye=new T.PlaneGeometry(1,1,32,12),p=eye.attributes.position
+  const colors=[],iris=new T.Color(0x492d22),tint=new T.Color()
+  for(let j=0;j<=12;j++)for(let i=0;i<=32;i++){
+   const t=s<0?i/32:1-i/32,v=j/12,k=Math.sin(pi*t),x=.031+t*.058
+   const y=-.002+.005*t+(.009-.017*v)*k**.81
+   const z=-.154+.022*t*t-.007*k*(.3+.7*Math.sin(pi*v))
+   p.setXYZ(j*33+i,s*x,y,z)
+   if(j===0){
+    upper.push([s*x,y,z-.002])
+    crease.push([s*x,y+.006*k,z+.001])
+   }
+   if(j===12)lower.push([s*x,y,z])
+   const d=Math.hypot(x-.061,y-.001)
+   tint.setHex(0xe2d4ca).lerp(iris,1-T.MathUtils.smoothstep(d,.01,.012))
+   tint.multiplyScalar((.67+.36*Math.sin(pi*v))*(.77+.23*k)*(.21+.79*T.MathUtils.smoothstep(d,.005,.007)))
+   colors.push(tint.r,tint.g,tint.b)
+  }
+  eye.computeVertexNormals()
+  eye.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  mesh(lids,eye,white)
+  oval(lids,white,s*.057,.003,-.157,.0019)
+  arc(lids,0x422925,.002,upper)
+  arc(lids,0xb97a65,.00135,crease)
+  arc(lids,0xb47762,.00095,lower)
+  arc(head,0x493029,.0039,[[s*.023,.022,-.169],[s*.043,.024,-.172],[s*.069,.028,-.161],[s*.085,.026,-.148],[s*.1,.017,-.123]])
+ }
+ return {head,lids,tail:add(head),twinTails:[]}
+}
+
+// Narrow the jaw and bring the chin forward. Shape the nose in the face surface.
+function faceShape(high,capped){
+ const g=new T.SphereGeometry(1,high?80:32,high?56:24),p=g.attributes.position
+ for(let i=0;i<p.count;i++){
+  const y=p.getY(i)*.207-.01,jaw=T.MathUtils.smoothstep(-y,.035,.214)
+  const x=p.getX(i)*.17*(1-(capped?.045:.18)*jaw)
+  let z=p.getZ(i)*.171-.005-.048*jaw
+  if(p.getZ(i)<0){
+   const bump=(w,h,cy)=>Math.exp(-((x/w)**2+((y-cy)/h)**2))
+   z-=.014*bump(.02,.058,-.026)+.019*bump(.027,.019,-.051)
+  }
+  // Lift the underside of the jaw toward the ear and bring the chin forward.
+  const jawline=capped?0:T.MathUtils.smoothstep(-y,.118,.217)
+  if(!capped&&p.getZ(i)<0){
+   const cheeks=Math.exp(-(((Math.abs(x)-.083)/.046)**2+((y+.052)/.036)**2))
+   const bridge=Math.exp(-((x/.025)**2+((y+.023)/.055)**2))
+   z-=.009*cheeks+.006*bridge
+  }
+  p.setXYZ(i,x,y+jawline*.042*T.MathUtils.smoothstep(z,-.142,.05),z-.033*jawline)
+ }
+ g.computeVertexNormals()
+ return g
+}
+
+// Curve the hair tips forward and taper them along the forehead.
+const fringe=new T.SphereGeometry(1,12,10)
+const strands=fringe.attributes.position
+for(let i=0;i<strands.count;i++){
+ const y=strands.getY(i),t=(1-y)/2
+ strands.setXYZ(i,strands.getX(i)*(1-.68*t)+.38*t*t,y,strands.getZ(i)-1.18*t)
+}
+fringe.computeVertexNormals()
+
+export function studentHead(girl,style,view,sleep=false,capped=false){
+ if(view&&!girl)return maleHead(view)
+ const hair=girl?0x291e22:0x201c1d
+ const head=new T.Group()
+ if(capped)head.scale.set(.602,.623,.672)
+ else head.scale.set(.506,.528,.596)
+ mesh(head,faceShape(!!view||capped,capped),skin,0,0,0)
+ const lids=add(head,undefined,0,-.01,0)
+ if(view)add(head,view,0,-.01,-.166)
+ // A swept fringe leaves the brow visible and follows the temples.
+ tag(oval(head,hair,0,.06,.044,.186,.176,.164),'hair')
+ tag(oval(head,hair,0,.132,-.024,.178,.105,.15),'hair')
+ tag(oval(head,hair,0,-.014,.104,.151,.117,.092),'hair')
+ if(!girl&&!capped){
+  for(let i=-4;i<=4;i++){
+   const a=i*.34
+   const lock=tag(mesh(head,fringe,hair,.145*Math.sin(a),-.023+.052*Math.abs(a),.145*Math.cos(a)),'hair')
+   lock.scale.set(.048,.115-.022*Math.abs(a)+.009*Math.sin(i*4),.039)
+   lock.rotation.set(.06,pi+a,.15*Math.sin(i*2))
+  }
+ }
+ const sweep=style===1?-.54:girl?.58:.42
+ if(!capped)for(let i=-3;i<=3;i++){
+  const x=i*.039,part=i===-2||i===-3
+  const h=.076+.016*Math.cos(i*1.6+style)+.016*Math.abs(i)/3
+  const lock=tag(mesh(head,fringe,hair,x,.134-.004*Math.abs(i),-.147+x*x*3.5),'hair')
+  lock.scale.set(.043,h,.023)
+  lock.rotation.set(.10,-x*3.8,part?-sweep:sweep*(.82-.12*i))
+ }
+ for(const s of [-1,1]){
+  oval(head,skin,s*.164,-.016,0,.025,.043,.025)
+  oval(head,0xd99570,s*.177,-.015,-.013,.01,.024,.009)
+  if(girl){
+   const lockH=style===2?.165:.093
+   const lock=tag(oval(head,hair,s*(style===2?.168:.15),style===2?-.075:.011,style===2?-.025:-.068,style===2?.040:.026,lockH,.052),'hair')
+   lock.rotation.z=s*(style===2?-.08:-.13)
+  }else{
+   tag(oval(head,hair,s*.158,style===2?.008:.041,-.043,.024,style===2?.084:.061,.051),'hair')
+  }
+  const eyeX=s*.061
+  if(!sleep){
+   oval(lids,0xf5e8dc,eyeX,0,-.164,.029,.009,.009).rotation.y=-s*.39
+   oval(lids,0x44291f,eyeX,0,-.172,.011,.0105,.005)
+   oval(lids,0x21191b,eyeX,0,-.175,.007,.008,.004)
+   oval(lids,white,eyeX-.004,.004,-.179,.003)
+  }
+  arc(lids,0x412b25,.0035,[[s*.033,-.001,-.172],[eyeX,sleep?-.005:.009,-.174],[s*.091,.002,-.155]])
+  arc(head,hair,.004,[[s*.032,.026,-.173],[s*.074,.033,-.161],[s*.103,.024,-.145]],'hair')
  }
  // Slim glasses on style 1 (both boy & girl).
  if(style===1){
@@ -389,7 +644,8 @@ function student(root,girl,view,style=0,wardrobe){
   }
   bar(head,gCol,.0045,[-.022,-.002,-.176],[.022,-.002,-.176])
  }
- arc(head,0x9e5147,.004,[[-.038,-.094,-.154],[0,-.101,-.161],[.038,-.094,-.154]])
+ oval(head,0xc67b69,0,-.111,-.175,.031,.006,.005)
+ arc(head,0x773e36,.0025,[[-.04,-.101,-.17],[0,-.106,-.179],[.04,-.101,-.17]])
  // Hair back accessories: high ponytail (girl 0), twin low pigtails (girl 1), shoulder bob + clip (girl 2).
  const tail=add(head,undefined,0,.122,.152)
  const twinTails=[]
@@ -411,35 +667,192 @@ function student(root,girl,view,style=0,wardrobe){
   tag(oval(head,hair,0,-.132,.116,.196,.092,.108),'hair')
   tag(cube(head,0xf2c14e,-.118,.082,-.142,.068,.022,.016),'hairAcc').rotation.z=.32
  }
+ return {head,lids,tail,twinTails}
+}
+
+// One continuous surface for the player's winter trousers. The two legs
+// share the centre seam from the back of the waistband through the crotch.
+function winterTrousers(root,torso,tw){
+ const g=new T.BufferGeometry(),indices=[],sides=[]
+ const n=20,outer=12,rings=7
+ let count=0
+ for(const s of [-1,1]){
+  const row=(k,i)=>k*n+i%n,ids=[]
+  for(let k=0;k<=rings;k++)for(let i=0;i<n;i++){
+   if(!k&&i>outer){ids.push(-1);continue}
+   const shared=k===0&&(i===0||i===outer)||k===1&&(i===0||i>=outer)
+   ids.push(s===1&&shared?sides[0][row(k,i)]:count++)
+  }
+  sides.push(ids)
+  for(let k=0;k<rings;k++)for(let i=0;i<(k?n:outer);i++){
+   const a=ids[row(k,i)],b=ids[row(k+1,i)],c=ids[row(k,i+1)],d=ids[row(k+1,i+1)]
+   if(s>0)indices.push(a,b,c,c,b,d)
+   else indices.push(a,c,b,c,d,b)
+  }
+ }
+ const pos=new T.BufferAttribute(new Float32Array(count*3),3).setUsage(T.DynamicDrawUsage)
+ g.setAttribute('position',pos);g.setIndex(indices)
+ const pants=mesh(root,g,ink)
+ pants.frustumCulled=false
+ const v=new V(),p=new V(),down=new V(0,-1,0),turn=new T.Quaternion(),q=new T.Quaternion()
+ return {pants,fit(s,hip,knee){
+  const ids=sides[s>0?1:0]
+  turn.setFromUnitVectors(down,v.subVectors(knee,hip).normalize())
+  for(let i=0;i<n;i++){
+   const a=pi*i/outer,x=s*tw*Math.sin(a),z=Math.cos(a)
+   if(i<=outer){
+    v.set(.157*x,.045,.092*z).applyQuaternion(torso.quaternion).add(torso.position)
+    pos.setXYZ(ids[i],v.x,v.y,v.z)
+    v.set(.18*x,-.045-.014*z*z,.109*z)
+   }else{
+    const b=pi*(i-outer)/(n-outer)
+    v.set(0,-.059-.063*Math.sin(b),-.109*Math.cos(b))
+   }
+   v.add(torso.position)
+   pos.setXYZ(ids[n+i],v.x,v.y,v.z)
+  }
+  for(let k=2;k<=rings;k++){
+   const u=.27+.73*(k-2)/(rings-2),r=(.079-.018*u)*(1+.17*Math.sin(pi*u)*(1.4-u))
+   const center=p.lerpVectors(hip,knee,u)
+   q.identity().slerp(turn,Math.min(1,u*2.75))
+   for(let i=0;i<n;i++){
+    const a=2*pi*(i-1)/n
+    v.set(s*r*Math.sin(a),0,r*Math.cos(a)).applyQuaternion(q).add(center)
+    pos.setXYZ(ids[k*n+i],v.x,v.y,v.z)
+   }
+  }
+  // Blend the first two rows into the raised leg, keeping the centre seam fixed.
+  for(let k=2;k>=1;k--)for(let i=0;i<n;i++){
+   if(k===1&&(i===0||i>=outer))continue
+   const j=k*n+i
+   v.fromBufferAttribute(pos,ids[j]).multiplyScalar(.42)
+   v.addScaledVector(p.fromBufferAttribute(pos,ids[j-n]),.29)
+   v.addScaledVector(p.fromBufferAttribute(pos,ids[j+n]),.29)
+   pos.setXYZ(ids[j],v.x,v.y,v.z)
+  }
+  if(s>0){
+   // Both legs are now posed. Round their shared seam symmetrically.
+   for(let i=outer;i<=n;i++){
+    const j=n+i%n,edge=i===outer||i===n
+    v.fromBufferAttribute(pos,ids[j]).multiplyScalar(edge?.5:.6)
+    for(const side of sides)v.addScaledVector(p.fromBufferAttribute(pos,side[j+n]),.2)
+    if(edge)v.addScaledVector(p.fromBufferAttribute(pos,ids[j-n]),.1)
+    pos.setXYZ(ids[j],v.x,v.y,v.z)
+   }
+   pos.needsUpdate=true;g.computeVertexNormals()
+  }
+ }}
+}
+
+function student(root,girl,view,style=0,wardrobe){
+ const tw=girl?.86:.94,td=girl?.61:.66
+ const torso=add(root),bike=cycle(root)
+ torso.scale.x=girl?.9:.875
+ const winter=add(torso)
+ let outfit='winter'
+ // Adjacent panels share their edge rings, including the narrow chest stripe.
+ const body=[[-.025,.206],[.008,.208],[.1,.19],[.16,.185],[.23,.199],[.295,.209]]
+ const yoke=[[.308,.21],[.37,.216],[.411,.215],[.457,.196],[.485,.158],[.508,.121],[.526,.116]]
+ const panel=(color,points)=>profile(winter,color,points.map(([y,r])=>[y,r*tw]),td)
+ panel(ink,[[-.046,0],[-.046,.181],[-.044,.202],body[0]])
+ panel(lime,body)
+ panel(white,[body.at(-1),yoke[0]])
+ panel(green,[...yoke,[.535,.116],[.536,.084],[.51,0]])
+ jacketHood(winter,tw,td,view&&!girl)
+ const depth=tw*td
+ arc(winter,0x6aa331,.005,[...body,...yoke].map(([y,r])=>[0,y,-r*depth-.002]))
+ oval(winter,metal,0,.46,-.196*depth-.006,.009,.019,.005)
+ for(const s of [-1,1])arc(winter,0x76ad33,.0045,[
+  [s*.113*tw,.042,-.17*depth],[s*.13*tw,.092,-.142*depth],[s*.148*tw,.143,-.115*depth]])
+ // Angle the crest along the left chest, inside the shoulder strap.
+ const crest=(color,r,h,z)=>{
+  oval(winter,color,-.076*tw-z*.36,.395,-.203*depth-z,r,h,.005).rotation.y=.37
+ }
+ crest(white,.031,.031,0)
+ crest(0x179c98,.023,.023,.004)
+ crest(white,.008,.015,.008)
+ const tops={winter,summer:classicJersey(torso,tw,td,true),autumn:classicJersey(torso,tw,td,false)}
+ // NPCs are rendered as individual instances, so set visibility on each mesh.
+ wardrobe.push(choice=>{
+  outfit=choice
+  for(const [id,group] of Object.entries(tops))group.traverse(o=>o.visible=id===choice)
+ })
+ // Backpack worn on torso back with contoured straps & optional charm.
+ const bag=backpack(torso,girl,tw,td,style,view&&!girl)
+ let collarNeck
+ if(view){
+  // Radius, height and fore/aft offset from collar to the base of the skull.
+  const curve=new T.CatmullRomCurve3((girl?[
+   [.058,.49,.003],[.048,.525,.003],[.042,.55,.001],[.041,.563,-.002],
+   [.042,.575,-.005],[.046,.584,-.01],[.052,.591,-.017],[.057,.603,-.021],[.055,.623,-.019],[.047,.654,-.019]
+  ]:[
+   [.069,.49,.004],[.058,.522,.004],[.053,.542,.004],[.051,.553,.003],
+   [.052,.562,.001],[.055,.57,-.002],[.058,.578,-.006],[.061,.589,-.01],
+   [.061,.61,-.009],[.055,.63,-.009],[.041,.654,-.009]
+  ]).map(v=>new V(...v)))
+  const neck=new T.CylinderGeometry(1,1,1,28,20,true),p=neck.attributes.position
+  for(let i=0;i<p.count;i++){
+   const {x:r,y,z}=curve.getPoint(p.getY(i)+.5)
+   p.setXYZ(i,p.getX(i)*r,y,z+p.getZ(i)*r)
+  }
+  neck.computeVertexNormals()
+  collarNeck=mesh(torso,neck,girl?0xf6bc91:0xeab196)
+ }else mesh(torso,new T.CylinderGeometry(.048,.062,.194,24),skin,0,.578,-.009).rotation.x=-.18
+ const {head,lids,tail,twinTails}=studentHead(girl,style,view)
+ head.scale.x/=torso.scale.x
+ torso.add(head)
  // The waistband bridges the jacket hem and both trouser legs.
- oval(torso,ink,0,-.052,0,.19*tw,.102,.116)
+ const waist=oval(torso,ink,0,-.052,0,.181*tw,.095,.098)
+ const trousers=view&&winterTrousers(root,torso,tw)
+ if(trousers)wardrobe.push(choice=>{
+  waist.visible=choice!=='winter'
+  trousers.pants.visible=!waist.visible
+ })
  if(view)for(const part of [head,lids,bag.pack,...Object.values(tops)])batchRigidParts(part)
  const sides=[-1,1].map((s,i)=>{
-  const leg={side:s,wardrobe,part:'leg'},armTrim={side:s,wardrobe,part:'arm'}
-  const thigh=taperLimb(root,ink,.083,.072,leg),shin=taperLimb(root,ink,.073,.052,leg)
-  const shoulder=new V(.206*tw*s,.414,0)
+  const leg={side:s,wardrobe,part:'leg'},armTrim={side:s,wardrobe,part:'arm',segments:view?24:12}
+  const thigh=taperLimb(root,ink,.079,.061,{...leg,trousers}),shin=taperLimb(root,ink,.062,.045,leg)
+  const shoulder=new V(.206*tw*s,.414,.009)
   const upper=taperLimb(torso,green,.066,.056,armTrim),sleeve=taperLimb(torso,lime,.055,.046,armTrim)
   const short=mesh(torso,new T.CylinderGeometry(.065,.073,1,16),navy)
   arc(short,white,.009,[[s*.072,-.5,0],[s*.07,0,0],[s*.065,.49,0]])
   const cuff=oval(torso,white,0,0,0,.048,.018,.048)
   const cap=oval(torso,green,...shoulder.toArray(),.068)
   wardrobe.push(choice=>{
-   cap.material=fabric(choice==='winter'?green:choice==='summer'?navy:coal)
+   const jacket=choice==='winter'
+   shoulder.x=(jacket?.19:.206)*tw*s
+   cap.position.copy(shoulder)
+   cap.scale.setScalar(jacket?.057:.068)
+   const radius=jacket?.041:.048
+   cuff.scale.set(radius,.018,radius)
+   cap.material=fabric(jacket?green:choice==='summer'?navy:coal)
    cuff.material=fabric(choice==='winter'?white:coal)
    cuff.visible=choice!=='summer'
    short.traverse(o=>o.visible=choice==='summer')
   })
   const {hand,pose:curl}=studentHand(torso,s)
+  if(view&&!girl&&s===-1){
+   const watch=add(hand,undefined,0,.042,0)
+   mesh(watch,new T.CylinderGeometry(.037,.037,.026,24),0x161a21).scale.x=.87
+   mesh(watch,new T.CylinderGeometry(.019,.019,.008,24),metal,-.032,0,0).rotation.z=pi/2
+   mesh(watch,new T.CylinderGeometry(.016,.016,.009,24),black,-.033,0,0).rotation.z=pi/2
+   bar(watch,white,.0014,[-.038,0,.009],[-.038,0,0])
+   bar(watch,white,.0014,[-.038,0,0],[-.038,.007,-.002])
+   batchRigidParts(watch)
+   wardrobe.push(choice=>watch.visible=choice==='summer')
+  }
   const shoe=add(root)
+  shoe.scale.set(.8,1,.94)
   for(let i=0;i<3;i++)bar(shoe,0xb3c2cb,.004,[-.031,.039-i*.002,-.04-i*.019],[.031,.039-i*.002,-.04-i*.019])
   oval(shoe,white,0,-.012,-.038,.076,.056,.142)
   oval(shoe,0xd1dce6,0,-.048,-.038,.079,.026,.146)
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,.008,.052,.056,.030,.044),'shoeAcc')
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,-.006,-.098,.052,.024,.040),'shoeAcc')
   return (phase,amount,ride,run=0,first,step,jump)=>{
-   const swing=Math.sin(phase)*s*amount
-   const hip=new V(s*.095*tw+torso.position.x,torso.position.y-.034,torso.position.z)
+   const swing=Math.sin(phase)*s*amount,rest=(ride||first||step||jump?.y>0)?0:1-amount
+   const hip=new V(s*.09*tw+torso.position.x,torso.position.y-.034,torso.position.z)
    shoe.rotation.x=0
+   shoe.rotation.y=ride||step?0:-s*.11*(1-amount)
    const foot=shoe.position
    if(ride){
     foot.set(s*.126,.399+s*.15*Math.cos(phase),.034-s*.15*Math.sin(phase))
@@ -462,8 +875,8 @@ function student(root,girl,view,style=0,wardrobe){
     const pitch=roll*amount-lift*(.12+.34*run+.29*Math.cos(pi*recovery))
     shoe.rotation.x=pitch
     const sole=Math.abs(Math.sin(pitch))*(pitch<0?.14:.08)
-    foot.set(s*.093*tw,.08+sole+lift*(.09+.16*run+.09*run*Math.cos(pi*recovery)),-reach*amount)
-    foot.z+=.12*run*lift
+    foot.set(s*(.114-.027*amount-.033*run)*tw,.08+sole+lift*(.09+.16*run+.09*run*Math.cos(pi*recovery)),-reach*amount)
+    foot.z+=.12*run*lift+s*.027*rest
    }
    const airB=jump&&!ride?T.MathUtils.clamp((jump.y||0)/.16,0,1):0
    const airDir=jump&&!ride?T.MathUtils.clamp((jump.vy||0)/5.4,-1,1):0
@@ -480,30 +893,33 @@ function student(root,girl,view,style=0,wardrobe){
    }
    // Two equal leg segments solve towards the ankle, knee bends forward.
    const delta=foot.clone().sub(hip),d=Math.min(.82,delta.length())
-   const knee=hip.clone().lerp(foot,.5).addScaledVector(new V(0,-delta.z,delta.y),Math.sqrt(Math.max(0,.413**2-d*d/4))/Math.max(.001,d))
+   // Relax the knees when standing instead of keeping a crouched cycling pose.
+   const segment=(ride||step) ? .413 : T.MathUtils.lerp(d*.5+.002,.413,Math.max(amount,airB))
+   const knee=hip.clone().lerp(foot,.5).addScaledVector(new V(0,-delta.z,delta.y),Math.sqrt(Math.max(0,segment**2-d*d/4))/Math.max(.001,d))
    thigh(hip,knee);shin(knee,foot)
    const wrist=hand.position,elbow=new V()
-   curl(ride?1:airB>.2?.35:.62*run)
+   curl(ride?1:airB>.2?.35:.16+.46*run)
    if(ride){
     wrist.set(s*.231,1.037,.04).applyQuaternion(bike.fork.quaternion).add(bike.fork.position)
     wrist.sub(torso.position).applyAxisAngle(new V(1,0,0),-torso.rotation.x)
+    wrist.x/=torso.scale.x
     elbow.lerpVectors(shoulder,wrist,.51)
     elbow.x+=s*.038;elbow.z+=.112;elbow.y-=.095
     hand.rotation.set(pi/2,s*pi/2,0)
     hand.quaternion.premultiply(bike.fork.quaternion).premultiply(torso.quaternion.clone().invert())
    }else{
-    let arm=-.08-.30*run-(.43+.22*run)*swing
-    let bend=.20+.16*amount+1.08*run-.12*swing+(first?.18:0)*Math.max(0,-swing)
+    let arm=-.15+s*.06*rest-.28*run-(.43+.13*run)*swing
+    let bend=.32+s*.025*rest+.11*amount+1.14*run-.12*swing+(first?.18:0)*Math.max(0,-swing)
     if(airB>.001||rec>.005){
      arm=T.MathUtils.lerp(arm,-.28+.44*airDir,airB)-.22*rec
      bend=T.MathUtils.lerp(bend,.58+.14*Math.max(0,airDir),airB)+.28*rec
     }
-    const flare=s*(.056+.14*airB+.04*rec)
+    const flare=s*(.071+.024*run+.14*airB+.04*rec)
     elbow.set(shoulder.x+flare,shoulder.y-.295*Math.cos(arm),-.295*Math.sin(arm))
-    wrist.set(elbow.x-s*(.012+.046*run)+s*.06*airB,elbow.y-.272*Math.cos(arm+bend),elbow.z-.272*Math.sin(arm+bend))
-    hand.rotation.set(arm+bend,0,0)
+    wrist.set(elbow.x-s*(.008+.055*run)+s*.06*airB,elbow.y-.272*Math.cos(arm+bend),elbow.z-.272*Math.sin(arm+bend))
+    hand.rotation.set(arm+bend,-s*.32*(1-amount),-s*.04*(1-amount))
    }
-   const cuffPt=wrist.clone().lerp(elbow,.18)
+   const cuffPt=wrist.clone().lerp(elbow,outfit==='summer'?.05:.18)
    cuff.quaternion.setFromUnitVectors(up,elbow.clone().sub(wrist).normalize())
    if(outfit==='summer'){span(short,shoulder,shoulder.clone().lerp(elbow,.76),1);alignSeam(short)}
    upper(shoulder,elbow);sleeve(elbow,cuffPt);cuff.position.copy(cuffPt)
@@ -518,21 +934,32 @@ function student(root,girl,view,style=0,wardrobe){
   const rec=jump&&!ride?(jump.recoil||0):0
   if(ride)for(const w of bike.wheels)w.rotation.x=-phase*2.6
   if(ride)torso.position.set(0,T.MathUtils.lerp(.89,.993,amount),T.MathUtils.lerp(-.095,.15,amount))
-  else torso.position.set(-.025*amount*Math.cos(phase),
-   .89+amount*((.021-.06*run)*Math.cos(2*phase)-.012*run)+.003*(1-amount)*Math.sin(2.6*t)+.03*airB-.09*rec,0)
+  else torso.position.set(first?0:-.025*amount*Math.cos(phase),
+   .91+amount*((.021-.06*run)*Math.cos(2*phase)-.012*run)+.003*(1-amount)*Math.sin(2.6*t)+.03*airB-.09*rec,0)
   torso.rotation.x=ride?T.MathUtils.lerp(-.12,-.39,amount):-amount*(.082+.20*run)-.18*lean+airB*(-.10-.09*airDir)-.08*rec
   if(step){
    torso.position.y-=.055*amount
    torso.rotation.x-=step.lean
   }
-  torso.rotation.z=ride?0:(.032+.015*run)*amount*Math.sin(phase)
-  torso.rotation.y=ride?0:-(.09+.055*run)*amount*Math.sin(phase-.12)
+  torso.rotation.z=ride||first?0:(.032+.015*run)*amount*Math.sin(phase)-.016*(1-amount)
+  torso.rotation.y=ride||first?0:-(.09+.055*run)*amount*Math.sin(phase-.12)
+  if(outfit==='winter'){
+   // Let the hem ride up when the thigh lifts, keeping the collar in place.
+   const lift=ride?.064:Math.max(amount*(.017+.027*run),.045*airB)
+   winter.scale.y=1-lift/.53
+   winter.position.y=lift
+  }
   const idle=ride||first?0:1-amount
   lids.scale.y=1-.965*Math.pow(Math.max(0,Math.cos(1.63*t+.38*Math.sin(t))),175)
   head.rotation.y=-.74*torso.rotation.y+.12*idle*Math.sin(t*1.24)
-  head.position.y=.706+.006*idle*Math.sin(2.9*t)-(ride?0:.045*lean)
-  head.position.z=-.012-(ride?0:.115*lean)
+  head.position.y=(outfit==='winter'?.654:outfit==='autumn'?.688:.674)+.006*idle*Math.sin(2.9*t)-(ride?0:.045*lean)
+  head.position.z=(view?(girl?-.019:-.009):-.031)-(ride?0:.115*lean)
   head.rotation.x=-torso.rotation.x*.8+.02*Math.sin(t*2)
+  if(view&&!girl){
+   // Keep the throat curve just under the jaw across collar heights.
+   collarNeck.position.y=head.position.y-.654+(ride?0:.045*lean)+.02*Math.max(0,head.rotation.x)
+   head.rotation.x-=.028
+  }
   tail.rotation.x=(.22+.24*run)*amount*Math.cos(phase*2)+.26*run+.05*Math.sin(t*2.4)-airDir*.34*airB+.15*rec
   tail.rotation.z=(.08+.06*run)*amount*Math.sin(phase)
   for(const pt of twinTails){
@@ -883,17 +1310,23 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
   return 2*(path[3]-path[2])*(index+.25)/peers
  })
  const people=routes.map(()=>new V()),passSide=new Int8Array(routes.length)
- return (t,player)=>{
+ const walkers=[{position:people[0],name:'同学',topic:'school'},{position:people[1],name:'同学',topic:'sport'}]
+ let last=0
+ function update(t,player,active){
+  const elapsed=t-last;last=t
   contacts.count=0
   for(const b of batches.values())b.mesh.count=0
   routes.forEach(([axis,fixed,lo,hi,speed],j)=>{
+   const chatting=active?.position===people[j]&&player
+   if(chatting)phases[j]-=elapsed*speed
    const ride=speed>3,span=hi-lo,travel=t*speed+phases[j]
    const u=travel%(2*span),forward=u<span,p=lo+(forward?u:2*span-u)
    // Opposite flows keep right and change lanes gradually at each turnaround.
    const lane=fixed+(forward?1:-1)*.55*T.MathUtils.smoothstep(Math.min(p-lo,hi-p),0,1.6)
    if(axis==='z')position.set(lane,.055,p)
    else position.set(p,.055,lane)
-   if(player&&player.y<1.7){
+   if(chatting)position.copy(people[j])
+   else if(player&&player.y<1.7){
     const across=axis==='z'?'x':'z',gap=lane-player[across],ahead=Math.abs(p-player[axis])
     const width=ride?1.25:.88
     if(ahead>=3||Math.abs(gap)>width*2)passSide[j]=0
@@ -904,7 +1337,7 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
     }
    }else passSide[j]=0
    // Resolve remaining overlaps before culling, including riders sharing a path.
-   for(let i=0;i<j;i++){
+   for(let i=0;!chatting&&i<j;i++){
     const other=people[i],dx=position.x-other.x,dz=position.z-other.z
     const gap=ride?1.42:.78
     if(dx*dx+dz*dz>=gap*gap)continue
@@ -919,12 +1352,12 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
    const rig=rigIds[j],girl=Math.floor(rig/3),variant=rig%3
    const {group,pose,pieces}=rigs[rig]
    group.position.copy(position)
-   group.rotation.y=(axis==='z'?0:pi/2)+(forward?pi:0)
+   group.rotation.y=chatting?Math.atan2(position.x-player.x,position.z-player.z):(axis==='z'?0:pi/2)+(forward?pi:0)
    group.scale.setScalar(.90+(j%5)*.019)
    footPrint.rotation.y=group.rotation.y
    footPrint.scale.set(ride?.86:1.1,1,ride?2.3:1.12)
    contacts.setMatrixAt(contacts.count++,footPrint.matrix.compose(position,footPrint.quaternion,footPrint.scale))
-   pose(t+j,travel/(ride?.884:.72/pi)+j,1,ride,null,0)
+   pose(t+j,travel/(ride?.884:.72/pi)+j,chatting?0:1,ride,null,0)
    group.updateMatrixWorld()
    // Keep individual skin tones and accessories when changing uniforms.
    complexion.set([0xf1be92,0xd9a782,0xffccab][j%3])
@@ -959,6 +1392,7 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
    }
   }
  }
+ return {walkers,update}
 }
 
 function shadowMaterial(){

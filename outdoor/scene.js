@@ -1,6 +1,9 @@
+import {lakeBridge} from './lake-bridge.js'
+import {traffic} from './traffic.mjs'
+import {fleet} from './vehicles.js'
 import {landscape,turf} from './vegetation.js'
 import {cement,marking,curb,roadMaps,roadNoise,concrete,wornPaint,stoneEdge} from './road-surface.js'
-import {modelGround} from './floors.mjs'
+import {modelGround,adminPorch,westPorch,internationalPorch} from './floors.mjs'
 import {buildSouthGate} from './south-gate.js'
 import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -153,7 +156,7 @@ function buildingLevels(scene,buildings,frostLevel){
  snowOnRoofs(material,frostLevel,true)
  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
  for(const parts of blocks.values()){
-  const positions=[],normals=[],colors=[],indices=[],roofMask=[]
+  const positions=[],normals=[],colors=[],indices=[],trim=[],roofMask=[]
   for(const {geometry:g,material:m} of parts){
    if(/楼梯不锈钢|不锈钢栏杆|楼梯踢面|楼梯防滑条|楼梯侧帮|梯间墙裙|楼梯间陶砖隔墙|教室内墙|教室门木|教室门框|门坎石|教室地砖|讲台台阶|西楼白灰|西楼墙砖|西楼小砖|隔间板|隔间开门板|米白布帘|布帘褶影|空位绿标|保洁蓝桶|拖把木杆|西窗铝框|卫生制度蓝|洗手图淡青|门厅白展板|宣传展板蓝|校庆横幅红|门厅黑板绿|温馨提示粉|西梯粉贴|东梯红石/.test(m.name))continue
    const {position:p,normal:n}=g.attributes,index=g.index.array
@@ -174,15 +177,19 @@ function buildingLevels(scene,buildings,frostLevel){
    }
    // Drop sub-pixel trim on the repeated rectangular facade panels only.
    const panels=index.length%36===0&&p.count*3===index.length*2&&index.length>720
+   const detail=/米白石材|深灰金属|屋顶石板|标语金字|朱红|楼牌边红|西梯钢网|圆顶缝线/.test(m.name)
    for(let i=0;i<index.length;i+=3){
     const u=index[i],v=index[i+1],w=index[i+2]
-    if(panels){
+    let target=indices
+    if(panels||detail){
      a.fromBufferAttribute(p,u)
      b.fromBufferAttribute(p,v).sub(a)
      c.fromBufferAttribute(p,w).sub(a)
-     if(b.cross(c).lengthSq()<.09)continue
+     const area=b.cross(c).lengthSq()
+     if(panels&&area<.09)continue
+     if(detail&&area<.0036)target=trim
     }
-    indices.push(vertex(u),vertex(v),vertex(w))
+    target.push(vertex(u),vertex(v),vertex(w))
    }
   }
   const g=new T.BufferGeometry()
@@ -190,19 +197,216 @@ function buildingLevels(scene,buildings,frostLevel){
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setAttribute('roofMask',new T.Uint8BufferAttribute(roofMask,1))
+  // Keep fine trim at the end of the same index buffer for a cheaper distant view.
+  const coarseCount=indices.length
+  for(const index of trim)indices.push(index)
   g.setIndex(indices);g.computeBoundingBox()
   const shell=new T.Mesh(g,material)
   shell.castShadow=shell.receiveShadow=true
   scene.add(shell)
-  levels.push({shell,parts,bounds:g.boundingBox})
+  levels.push({shell,parts,bounds:g.boundingBox,coarseCount,far:true})
  }
- return eye=>{
-  for(const {shell,parts,bounds} of levels){
+ return (eye,view,walking)=>{
+  for(const level of levels){
+   const {shell,parts,bounds}=level
    const distance=bounds.distanceToPoint(eye)
-   const far=distance>(shell.visible?40:48)&&!parts[0].material.wireframe
-   shell.visible=far
+   const far=level.far=distance>(level.far?40:48)&&!parts[0].material.wireframe
+   shell.visible=far&&(!view||view.intersectsBox(bounds))
+   shell.geometry.setDrawRange(0,walking&&distance>125?level.coarseCount:Infinity)
    for(const mesh of parts)mesh.visible=!far&&(mesh.material.name!=='楼梯不锈钢'||distance<28)
   }
+ }
+}
+
+// The exported lawn also contains clipped hedges and eight cylindrical topiaries.
+function refineGrounds({batches,mats}){
+ for(const b of batches){
+  const name=mats[b.m].name,p=b.pos
+  // The exported hall tapers eastward. Match the straight extension wall at x=198.2.
+  if(b.id==='HALL'&&['礼堂天蓝顶','屋顶石板','白模 · 主体'].includes(name)){
+   for(let i=0;i<p.length;i+=3){
+    if(p[i]>194.6&&p[i+1]>15.5)p[i]+=3.2*(256-p[i+2])/33.5
+   }
+  }
+  if(b.id==='TEACH_TB'&&(name==='花坛深绿'||name==='灰白幕墙')){
+   for(let i=0;i<p.length;i+=3){
+    if(p[i]>=150.19&&p[i]<=153.81&&p[i+2]>209.5&&p[i+2]<210.5&&p[i+1]<1.2){
+     p[i]=p[i]<152?153:154
+     p[i+2]=p[i+2]<210?208.9:210.4
+     if(p[i+1]>.1)p[i+1]+=.22
+    }
+   }
+  }
+  // Align the three shore treads with the lake paths.
+  if(!b.id&&name==='风雨操场台阶灰'){
+   for(let i=0;i<p.length;i+=3){
+    if(Math.abs(p[i]+65)<3&&Math.abs(p[i+2]+41.5)<11&&p[i+1]>.1)p[i+1]-=.04
+   }
+  }
+  if(!b.id&&name==='国旗红'){
+   for(let i=0;i<p.length;i+=3){
+    if(Math.abs(p[i]+67)<.2&&Math.abs(p[i+2]+46.5)<.5)p[i]+=.08
+   }
+  }
+  let old
+  if(!b.id&&['白模 · 主体','浅灰 · 暂估体块','屋顶石板','水沟压顶白'].includes(name)){
+   old=i=>Math.abs(p[3*i]+65)<3.1&&Math.abs(p[3*i+2]+41.5)<9.1
+  }
+  if(b.id==='TEACH_W1'&&['东门台阶灰','楼间路缘石','深灰金属','不锈钢栏杆'].includes(name)){
+   old=i=>p[3*i]>55.6&&p[3*i]<65.6&&p[3*i+2]>251.7&&p[3*i+1]<1.3
+  }
+  if(b.id==='TEACH_TB'&&(name==='门厅石材'||name==='不锈钢栏杆')){
+   old=i=>p[3*i]>=145.9&&p[3*i]<=162.01&&p[3*i+2]>=206.49&&p[3*i+1]<1.7
+  }
+  // Replace the old entrance steps and sloping rail, retaining the canopy and glazing.
+  if(b.id==='ADMIN'&&(name==='门廊灰石'||name==='不锈钢栏杆')){
+   old=i=>name==='门廊灰石'?p[3*i+1]<.71:
+    Math.abs(p[3*i]-38.1)<.05&&p[3*i+2]>288.61&&p[3*i+1]<1.8
+  }
+  if(old){
+   let count=0
+   for(let i=0;i<b.idx.length;i+=3){
+    if(old(b.idx[i])&&old(b.idx[i+1])&&old(b.idx[i+2]))continue
+    for(let j=0;j<3;j++)b.idx[count++]=b.idx[i+j]
+   }
+   b.idx=b.idx.subarray(0,count)
+  }
+  if(name==='草坪'&&!b.id){
+   const grass=[],hedge=[]
+   for(let i=0;i<b.idx.length;i+=3){
+    const a=b.idx[i],c=b.idx[i+1],d=b.idx[i+2]
+    const top=Math.max(p[3*a+1],p[3*c+1],p[3*d+1])
+    if(top>1)continue // Replaced with rounded crowns below.
+    const group=top>.3?hedge:grass
+    group.push(a,c,d)
+   }
+   b.idx=new Uint32Array(grass)
+   if(hedge.length)batches.push({...b,m:mats.findIndex(m=>m.name==='庭院深绿篱'),idx:new Uint32Array(hedge)})
+  }
+  if(b.id==='TRACK'&&/^展板(白底|红饰|蓝饰|金饰)$/.test(name)){
+   for(let i=2;i<p.length;i+=3)p[i]=41.66+(p[i]-41.66)/6
+  }
+  // Remove the two diagonal bank ends that cross the rectangular culvert.
+  if(!b.id&&(name==='溪岸毛石'||name==='浅灰 · 暂估体块')){
+   const end=j=>p[3*j]>-50&&p[3*j]<-47.4&&p[3*j+2]>=39.69&&p[3*j+2]<40.24
+   let count=0
+   for(let i=0;i<b.idx.length;i+=3){
+    if(end(b.idx[i])||end(b.idx[i+1])||end(b.idx[i+2]))continue
+    for(let j=0;j<3;j++)b.idx[count++]=b.idx[i+j]
+   }
+   b.idx=b.idx.subarray(0,count)
+  }
+  if(name==='湖水面'||name==='涵洞混凝土'||name==='涵洞锈红栏'){
+   for(let i=0;i<p.length;i+=3){
+    const x=p[i],z=p[i+2]
+    if(name==='湖水面'){
+     if(Math.abs(z-39.7)<.01&&x>-50&&x<-47){
+      p[i]=x<-49?-50.83:-47.79
+      p[i+2]=39.58
+     }
+    }else if(name==='涵洞锈红栏'){
+     p[i+2]-=.34
+     p[i+1]=.17+(p[i+1]-.09)*.55
+    }else if(z>41){
+     p[i]=x<-50.9?-50.92:x<-50?-50.4:x<-47.7?-48.34:-47.84
+     p[i+1]=p[i+1]>.1?.43:.02
+    }
+   }
+  }
+  if(/^(旗台浓绿篱|庭院深绿篱|红叶绿篱\.001)$/.test(name)){
+   for(let i=0;i<p.length;i+=3){
+    if(Math.abs(p[i]-105)<8.5&&Math.abs(p[i+2]-65)<8.3&&p[i+1]>.5)
+     p[i+1]=name.startsWith('红')?.84:.68
+   }
+  }
+ }
+}
+
+function buildPorch(scene,pillars,porch){
+ const slabs=[],rails=[]
+ for(const [a,b,c,d,h,k,alongZ] of porch){
+  const slab=new T.BoxGeometry(b-a,1,d-c),p=slab.attributes.position
+  // Recess the ends of stacked courses to avoid coplanar faces.
+  if(a===37.88)slab.translate((.7-h)*.006,0,0)
+  for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)<0?.035:(alongZ?p.getZ(i):p.getX(i))<0?h:k)
+  slab.computeVertexNormals()
+  slabs.push(slab.translate((a+b)/2,0,(c+d)/2))
+ }
+ // Granite slab joints run across the landing and continue down the risers.
+ const stone=new T.MeshStandardMaterial({color:0xa5a39f,roughness:.78})
+ stone.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 porch;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nporch=position;')
+  s.fragmentShader='varying vec3 porch;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   vec3 n=abs(normalize(cross(dFdx(porch),dFdy(porch))));
+   vec2 q=(porch.xz-vec2(43.8,292.2))/vec2(.96,.4);
+   if(porch.x<57. && porch.z>252.2 && porch.z<256.81){
+    q.x=(porch.x-54.6)/1.2;
+    float rib=porch.z*26.;
+    diffuseColor.rgb*=1.05-.13*smoothstep(.6,1.,cos(6.283185*rib))*(1.-smoothstep(.2,.55,fwidth(rib)));
+    if(abs(porch.x-55.8)>1.)diffuseColor.rgb*=.55;
+   }
+   vec2 dist=abs(fract(q+.5)-.5),aa=max(fwidth(q),vec2(.0001));
+   vec2 joint=1.-smoothstep(vec2(0.),aa+vec2(.005,.012),dist);
+   float grain=fract(sin(dot(floor(porch*240.),vec3(9.13,53.1,71.7)))*4375.);
+   diffuseColor.rgb*= (.75+.25*n.y)*(.91+.17*grain)*(1.-.32*max(joint.x*(1.-n.x),joint.y*(1.-n.z)));
+  `)
+ }
+ const stairs=new T.Mesh(mergeGeometries(slabs),stone)
+ stairs.receiveShadow=stairs.castShadow=true
+ scene.add(stairs)
+ function pipe(a,b,r){
+  const delta=b.clone().sub(a)
+  const tube=new T.CylinderGeometry(r,r,delta.length(),10)
+  tube.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize()))
+  rails.push(tube.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2))
+ }
+ function rail(x,y,z,u,v,w){
+  const a=new T.Vector3(x,y,z),b=new T.Vector3(u,v,w),count=Math.ceil(a.distanceTo(b)/1.4)
+  pillars.push(new T.Box3(new T.Vector3(Math.min(x,u)-.02,0,Math.min(z,w)-.02),new T.Vector3(Math.max(x,u)+.02,Math.max(y,v)+1,Math.max(z,w)+.02)))
+  for(let i=0;i<=count;i++){
+   const p=a.clone().lerp(b,i/count)
+   pipe(p,p.clone().setY(p.y+.96),.023)
+  }
+  for(const h of [.15,.35,.55,.75,.96])pipe(a.clone().setY(y+h),b.clone().setY(v+h),h===.96?.033:.014)
+ }
+ if(porch===westPorch){
+  for(const x of [54.7,56.9])rail(x,.5,252.2,x,.08,256.8)
+ }else if(porch===internationalPorch){
+  rail(151.4,.09,210.44,147.6,.33,210.44)
+  rail(147.6,.33,210.44,146.06,.33,210.44)
+  rail(146.06,.33,210.44,146.06,.33,207.36)
+  rail(146.06,.33,207.36,147.6,.33,207.36)
+  rail(147.6,.33,207.36,154,.6,207.36)
+  rail(147.6,.33,208.9,154,.6,208.9)
+ }else{
+  rail(36.5,.08,292.14,33.1,.39,292.14)
+  rail(33.1,.39,292.14,31.56,.39,292.14)
+  rail(31.56,.39,292.14,31.56,.39,288.86)
+  rail(31.56,.39,288.86,33.1,.39,288.86)
+  rail(33.1,.39,288.86,37.88,.7,288.86)
+  rail(33.1,.39,290.5,37.88,.7,290.5)
+  rail(37.88,.7,290.5,37.88,.7,292.2)
+ }
+ const guard=new T.Mesh(mergeGeometries(rails),new T.MeshStandardMaterial({color:0xd1d5d6,metalness:.34,roughness:.26}))
+ guard.castShadow=true
+ scene.add(guard)
+}
+
+function detailGrounds(scene,plants){
+ const bushes=[]
+ for(const x of [92.8,115.2])for(const z of [273,276,283,286]){
+  bushes.push(new T.SphereGeometry(1,18,12).scale(.72,.61,.72).translate(x,.68,z))
+ }
+ plants.hall(mergeGeometries(bushes),'圆球绿篱')
+ // Keep the existing 48 cm flag platform and both approaches clear.
+ for(const [radius,base,height,color] of [
+  [2.92,.48,.14,0xa6a49f],[2.48,.62,.035,0x686b6c],
+  [.64,.78,.12,0xb6b4ad],[.42,.9,.08,0x777d80],[.24,.98,.18,0xc3c6c6]
+ ]){
+  const stone=new T.Mesh(new T.CylinderGeometry(radius-.018,radius,height,64),new T.MeshStandardMaterial({color}))
+  stone.position.set(105,base+height/2,65)
+  stone.receiveShadow=stone.castShadow=true
+  scene.add(stone)
  }
 }
 
@@ -222,7 +426,9 @@ export async function makeScene(canvas,onStage){
   onStage?.('build')
   await new Promise(r=>requestAnimationFrame(r))
  }
- const decoded=decodeLCP3(raw),floorHeight=modelGround(decoded)
+ const decoded=decodeLCP3(raw)
+ refineGrounds(decoded)
+ const floorHeight=modelGround(decoded)
  const sun=new T.DirectionalLight(),hemi=new T.HemisphereLight()
  sun.target.position.set(0,0,105)
  scene.add(sun,sun.target,hemi)
@@ -234,7 +440,7 @@ export async function makeScene(canvas,onStage){
  sun.shadow.normalBias=.11
  sun.shadow.bias=-.00012
  let lake,mirror
- const closeDetails=[],surfaces=[],buildings=[],pillars=[],lamps=new Set(),time={value:0},evening={value:0}
+ const closeDetails=[],streetDetails=[],surfaces=[],buildings=[],pillars=[],lamps=new Set(),time={value:0},evening={value:0}
  for(const [x0,y0,z0,x1,y1,z1] of decoded.pillars)pillars.push(new T.Box3(new T.Vector3(x0,y0,z0),new T.Vector3(x1,y1,z1)))
  let netTex=null
  if(decoded.netBytes){
@@ -594,6 +800,27 @@ export async function makeScene(canvas,onStage){
  for(const b of decoded.batches){
   const m=mats[b.m],id=b.id,range=b.r
   const g=new T.BufferGeometry()
+  // Remove only the old fixed pedestrian grille baked into the three gate batches.
+  if(id==='GATE'&&['朱红','白模 · 主体','浅灰 · 暂估体块'].includes(m.name)){
+   const grille=i=>{
+    const x=b.pos[i*3],y=b.pos[i*3+1],z=b.pos[i*3+2]
+    return x>=76.85&&x<=77.67&&y<1.67&&Math.abs(z-308)<.05
+   }
+   let count=0
+   for(let i=0;i<b.idx.length;i+=3){
+    if(grille(b.idx[i])&&grille(b.idx[i+1])&&grille(b.idx[i+2]))continue
+    for(let j=0;j<3;j++)b.idx[count++]=b.idx[i+j]
+   }
+   b.idx=b.idx.subarray(0,count)
+  }
+  // Centre the nine raised characters over the granite wall, keeping the original strokes.
+  if(m.name==='南门题金'){
+   for(let i=0;i<b.pos.length;i+=3){
+    const x=b.pos[i]-103.78,centre=Math.round(x/1.61)*1.61
+    b.pos[i]=103.75+centre*1.36+(x-centre)*1.58
+    b.pos[i+1]=1.44+(b.pos[i+1]-1.428)*1.36
+   }
+  }
   g.setAttribute('position',new T.BufferAttribute(b.pos,3))
   g.setAttribute('normal',new T.Int8BufferAttribute(b.norm,3,true))
   if(b.uv)g.setAttribute('uv',new T.BufferAttribute(b.uv,2))
@@ -613,6 +840,8 @@ export async function makeScene(canvas,onStage){
    mesh.userData.nearOnly=true
    closeDetails.push({mesh,range})
   }
+  // At pedestrian height distant lettering and court lines are below reading size.
+  if(!range&&/^(文化柱墨字|引路人红|引路人金|校训金字|铜字|北门白标线|北场白线|跑道标线白|篮筐橙)$/.test(m.name))streetDetails.push(mesh)
   if(m.name==='湖水面'){
    lake=mesh
    mirror=lakeMirror(mesh.geometry,time)
@@ -762,34 +991,7 @@ export async function makeScene(canvas,onStage){
  const moves=[]
  const wardrobe=[]
  const students=campusStudents(scene,camera,frustum,wardrobe,floorHeight)
- // All 14 cars use the same six parts. One instance buffer also serves the mirror.
- const cars=new T.InstancedMesh(box,new T.MeshLambertMaterial(),14*6)
- const part=new T.Object3D(),car=new T.Object3D(),paint=new T.Color()
- const eastColors=[0xfdf9ed,0x40617e,0xa8482d,0x2d3742,0x6f7f8a,0xc79434,0xd8dce0,0x3b6e5c]
- cars.frustumCulled=false
- scene.add(cars)
- function cube(x,y,z,w,h,d,color){
-  part.position.set(x,y,z);part.scale.set(w,h,d);part.updateMatrix()
-  cars.setMatrixAt(cars.count,part.matrix.premultiply(car.matrix))
-  cars.setColorAt(cars.count,paint.set(color))
-  cars.count++
- }
- moves.push(t=>{
-  cars.count=0
-  for(let i=0;i<14;i++){
-   const east=i>=6,j=east?i-6:i,d=j%2?1:-1
-   if(east){
-    const p=(t*(10.5+(j%3)*1.4)+j*82)%630
-    const x=d>0?(j%4<2?268.2:264.4):(j%4<2?280.8:284.6)
-    car.position.set(x,0,d>0?-305+p:325-p)
-   }else car.position.set(((t*9+j*78)%355-177)*d+95,0,344+6*d)
-   car.rotation.y=east?Math.PI/2:0;car.updateMatrix()
-   cube(0,.63,0,4.5,.82,1.85,east?eastColors[j]:eastColors[j%3])
-   cube(0,1.24,0,2.75,.66,1.66,0x344957)
-   for(let u of [-1,1])for(let v of [-1,1])cube(1.44*u,.28,.88*v,.62,.58,.19,0x243036)
-  }
-  cars.instanceMatrix.needsUpdate=true
- })
+ const roadTraffic=traffic(fleet(scene,'car',14))
  // Campus micro-props (swjtu-3d): park benches & paired recycling bins.
  {
   const dm=new T.Object3D(),cc=new T.Color()
@@ -956,9 +1158,9 @@ export async function makeScene(canvas,onStage){
    bg.translate(0,length/2,0);bg.rotateZ(.52+i*.12);bg.scale(1,.26,1);bg.rotateY(ba);bg.translate(0,.09+i*.061,0)
    return bg
   })
-  const branchedTrunk=mergeGeometries([mainT,...boughs])
+  const branches=new T.InstancedMesh(mergeGeometries(boughs),trunkMat,items.length)
   const cards=6,n=items.length,pos=[],uv=[],col=[],idx=[]
-  const trunks=new T.InstancedMesh(branchedTrunk,trunkMat,n)
+  const trunks=new T.InstancedMesh(mainT,trunkMat,n)
   const distantTrunk=new T.CylinderGeometry(.11,.20,1,6,1,true)
   const sleeves=new T.InstancedMesh(new T.CylinderGeometry(.196,.214,1.02,8),whiteMat,n)
   const shadows=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),shMat,n)
@@ -1009,7 +1211,10 @@ export async function makeScene(canvas,onStage){
   foliage.castShadow=trunks.castShadow=sleeves.castShadow=true
   foliage.receiveShadow=trunks.receiveShadow=sleeves.receiveShadow=true
   cover.visible=false
-  scene.add(trunks,sleeves,foliage,shadows,cover)
+  branches.receiveShadow=true
+  branches.frustumCulled=false
+  const branchOrigin=new T.Vector3(Infinity,0,Infinity)
+  scene.add(trunks,branches,sleeves,foliage,shadows,cover)
   // Species 3 keeps its leaves. Hide both the side cards and the aerial
   // canopy over deciduous trees, so bare branches also show from above.
   const evergreen=items.map(t=>t[3]===3)
@@ -1047,12 +1252,25 @@ export async function makeScene(canvas,onStage){
    cover.instanceMatrix.needsUpdate=cover.instanceColor.needsUpdate=true
   }
   return {leafMat,topMat,cover,shadows,setSeason,frost,update(altitude){
-   trunks.geometry=current==='winter'?mainT:altitude>18?distantTrunk:branchedTrunk
+   trunks.geometry=altitude>18?distantTrunk:mainT
+   branches.visible=current!=='winter'&&altitude<=18
+   // Keep the main trunks everywhere. Rebuild nearby branches only after moving.
+   if(branches.visible&&branchOrigin.distanceToSquared(camera.position)>36){
+    branchOrigin.copy(camera.position)
+    branches.count=0
+    for(let i=0;i<n;i++){
+     const [x,z]=items[i]
+     if((x-branchOrigin.x)**2+(z-branchOrigin.z)**2>85**2)continue
+     trunks.getMatrixAt(i,dummy.matrix)
+     branches.setMatrixAt(branches.count++,dummy.matrix)
+    }
+    branches.instanceMatrix.needsUpdate=true
+   }
    sleeves.visible=altitude<65
   }}
  }
  const gate=buildSouthGate(scene,pillars,surfaces,plan.fencePosts)
- if(gate?.update)moves.push(gate.update)
+ const encounter={people:[...gate.guards,...students.walkers],active:null}
  buildEastGate(scene,pillars,mats.find(m=>m.name==='铺装'))
  const gold=mats.find(m=>m.name==='南门题金')
  if(gold){gold.color.set(0xffd379);gold.roughness=.32;gold.metalness=.26}
@@ -1062,8 +1280,12 @@ export async function makeScene(canvas,onStage){
   ...[239,249,265,277,290].map(z=>[224.2,z,7.4,0]),
   ...[155,174,193,213].map(x=>[x,313.5,8,0])
  ])
- const classrooms=buildClassrooms(scene,plan.classrooms,pillars)
+ const classrooms=buildClassrooms(scene,plan.classrooms,wardrobe)
+ encounter.people.push(...(classrooms.classmates||[]))
+ lakeBridge(scene,pillars)
  buildHallExterior(scene,buildings,pillars,closeDetails,roads,plants.hall)
+ detailGrounds(scene,plants)
+ for(const porch of [adminPorch,westPorch,internationalPorch])buildPorch(scene,pillars,porch)
  plants.flush()
  const hall=buildHall(scene,plan.hallRails)
  // Signs face south, towards the entrances.
@@ -1221,18 +1443,30 @@ export async function makeScene(canvas,onStage){
   renderer.shadowMap.needsUpdate=true
  }
  light(0)
- return {ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null){
+ return {encounter,hitsDoor:gate.hitsDoor,hitsCar:roadTraffic.hitsCar,ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null,riding=false){
+   roadTraffic.update(t,player,riding)
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
    const near=walking?.06:Math.max(.12,camera.position.y*.034)
    if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
    forest.update?.(camera.position.y)
    if(forest.cover)forest.cover.visible=camera.position.y>46
-   updateLevels(camera.position)
-   for(const {mesh,range} of closeDetails)mesh.visible=(mesh.boundingBox||mesh.geometry.boundingBox).distanceToPoint(camera.position)<range
    camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(mirror)updateWater()
-   time.value=t;sky.position.copy(camera.position);students(t,player);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);renderer.render(scene,camera)
+   // A long street's bounding sphere can reach behind the camera. Test its actual box.
+   // Reflection and shadow passes also need objects outside the main view.
+   const view=mirror?.visible||renderer.shadowMap.needsUpdate?null:frustum
+   updateLevels(camera.position,view,walking)
+   for(const mesh of streetDetails){
+    const bounds=mesh.geometry.boundingBox
+    mesh.visible=(!walking||bounds.distanceToPoint(camera.position)<110)&&(!view||view.intersectsBox(bounds))
+   }
+   for(const {mesh,range} of closeDetails){
+    const bounds=mesh.boundingBox||mesh.geometry.boundingBox
+    mesh.visible=bounds.distanceToPoint(camera.position)<range&&(!view||view.intersectsBox(bounds))
+   }
+   gate.update(t,dt,player,encounter.active)
+   time.value=t;sky.position.copy(camera.position);students.update(t,player,encounter.active);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);renderer.render(scene,camera)
  }}
 }

@@ -11,11 +11,11 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await p.addInitScript(()=>{
   const gl=WebGL2RenderingContext.prototype,draw=gl.drawArrays
   const clocks=new WeakMap()
-  // A winter-only branch mesh replaces the leaf cards of 335 deciduous trees.
+  // Each winter tree has six limbs with eight four-sided, open cylinders per limb.
   window.branchFrames=0
   const instanced=gl.drawElementsInstanced
   gl.drawElementsInstanced=function(mode,count,type,offset,instances){
-   if(instances===335&&count>500)window.branchFrames++
+   if(instances>500&&count===6*8*4*6)window.branchFrames++
    return instanced.call(this,mode,count,type,offset,instances)
   }
   window.snowFrames=0
@@ -40,11 +40,14 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  const season=id=>select('season',id)
  const uniform=id=>select('uniform',id)
  const outfit=async id=>assert.equal(await p.textContent('#uniformName'),await p.textContent('[data-uniform='+id+']'))
- await season('spring');await shot('green')
+ await outfit('winter')
+ await uniform('auto')
+ await season('spring');await outfit('autumn');await shot('green')
  const radar=()=>p.locator('#radar').evaluate(c=>c.toDataURL())
  const green=await radar()
  await season('summer');await shot('summer');const summer=await radar();assert.notEqual(green,summer)
  await season('autumn');await outfit('autumn');await shot('autumn');assert.notEqual(green,await radar())
+ assert.equal(await p.evaluate(()=>branchFrames),0)
  assert.equal(await p.evaluate(()=>snowFrames),0)
  assert(await p.isHidden('#snowControls'))
  await season('winter');await outfit('winter');await shot('winter')
@@ -93,7 +96,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
  await uniform('auto');await outfit('autumn')
  await p.click('#walk');await p.click('#depart');await p.waitForTimeout(900);await p.keyboard.press('c')
  for(const id of ['autumn','spring','summer','winter']){
-  await season(id);await outfit(id==='spring'?'summer':id);await p.click('#seasons')
+  await season(id);await outfit(id==='spring'?'autumn':id);await p.click('#seasons')
   if(id==='summer')await p.keyboard.press('2')
   await shot('look-'+id)
  }

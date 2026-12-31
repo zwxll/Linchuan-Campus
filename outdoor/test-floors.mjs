@@ -23,6 +23,29 @@ for(const d of decks){
  assert(h!==null&&Math.abs(h-y)<=.72,JSON.stringify(d))
 }
 
+// Administrative porch: front, east return and both legs of the switchback.
+for(const [x,z,h] of [[43,293.2,.235],[43,292.8,.39],[43,292.4,.545],[43,292,.7],
+ [50.7,291.8,.235],[50.3,291.8,.39],[49.9,291.8,.545],[49.5,291.8,.7],
+ [34.8,291.3,.235],[32.3,290.5,.39],[35.49,289.6,.545],[38.4,289.6,.7]]){
+ assert(Math.abs(surfaceAt(x,z,h,true)-h)<.001,`Porch at ${x},${z}`)
+}
+assert.equal(surface(39.3,290),null)
+
+// Four risers, the long approach, and both sides of the International switchback.
+for(const [x,z,h] of [[62,253.6,.185],[62,253.2,.29],[62,252.8,.395],[62,252.4,.5],
+ [55.8,254.5,.29],[55.8,252.2,.5],[156,210.2,.195],[156,209.8,.33],[156,209.4,.465],
+ [156,209,.6],[149.5,209.8,.21],[146.8,208.9,.33],[150.8,208.1,.465]]){
+ for(const tread of [false,true])assert(Math.abs(surfaceAt(x,z,h,tread)-h)<.001,`Entry at ${x},${z}`)
+}
+
+// North lake bridge, including the two short flights up to the viewing platform.
+for(const [d,h] of [[0,.88],[2.48,.88],[2.8,.72],[3.3,.56],[7,.56],[9.5,.33],[9.9,.17]]){
+ for(const sign of [-1,1]){
+  const x=-65+sign*d*2/Math.hypot(2,17.4),z=-41.5+sign*d*17.4/Math.hypot(2,17.4)
+  assert(Math.abs(surface(x,z)-h)<.001,`Lake bridge at ${x},${z}`)
+ }
+}
+
 let open=0
 for(let i=0;i<grid.length;i++){
  const x=i%1120/2-280,z=Math.floor(i/1120)/2-300,y=surface(x,z)

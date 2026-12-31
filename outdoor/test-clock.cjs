@@ -138,6 +138,11 @@ const script=require('esbuild').buildSync({
   await p.click('#light')
   await check('19:00',2)
   assert.equal(await p.getAttribute('#bells','aria-pressed'),'false')
+  assert.equal(await p.textContent('#schoolDay'),'周一')
+  await p.click('#scheduleToggle')
+  await p.locator('#timeSlider').press('End')
+  await p.click('#runTime')
+  assert.equal(await p.textContent('#schoolDay'),'周二')
   assert.deepEqual(errors,[])
   console.log('Clock, lighting, previews and',expected.length,'scheduled bells passed. MP3 durations:',start,end)
  }finally{await browser.close()}

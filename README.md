@@ -1,32 +1,44 @@
 # 漫游临川一中 · Linchuan Campus
 
-> 从南门再走一次，去教室，去操场，给那年的自己留一封信。
+[在线漫游](https://zwxll.github.io/Linchuan-Campus/) · [打开校园地图](https://zwxll.github.io/Linchuan-Campus/?map) · [从南门出发](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk) · [下载 v1.0 离线版](https://github.com/zwxll/Linchuan-Campus/releases/download/v1.0/Linchuan-Campus-v1.0.html)
 
-**[在线体验](https://zwxll.github.io/Linchuan-Campus/)** · [打开校园地图](https://zwxll.github.io/Linchuan-Campus/?map) · [从南门出发](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk)
+从南门进校，骑车去三教，在九班的座位上听一遍上课铃。也可以沿着北湖散步，在湖心桥上看日落，回到校门口给同学留一封信。
 
-以江西省临川第一中学上顿渡校区为原型的个人三维作品。建筑与室内布局根据照片和地图估算，非学校官方地图。
+这是以江西省临川第一中学上顿渡校区为原型的个人三维作品。建筑和室内布局根据照片、地图估算，非学校官方地图。
 
-[![上顿渡校区全景](docs/images/ui-clean-1440.jpg)](https://zwxll.github.io/Linchuan-Campus/)
+[![漫游临川一中 v1.0 全校俯瞰](docs/images/v1-overview.jpg)](https://zwxll.github.io/Linchuan-Campus/)
 
-## 回到校园
+## v1.0 漫游指南
 
-| [校园地图](docs/images/atlas.jpg) | [阶梯教室](docs/images/hall-entry.jpg) |
+| [从南门进校](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk) | [去北湖看桥](https://zwxll.github.io/Linchuan-Campus/?spot=LAKE) |
 | :---: | :---: |
-| ![地图和可进入地点](docs/images/atlas.jpg) | ![若士楼中庭](docs/images/hall-entry.jpg) |
-| ![风雨操场](docs/images/ui-gym.jpg) | ![食堂一层](docs/images/ui-dining.jpg) |
-| 风雨操场 | 食堂一层 |
+| ![南门步行视角](docs/images/v1-walk.jpg) | ![北湖湖心桥与观景平台](docs/images/v1-lake.png) |
 
-按 **M** 打开地图，在「可进入」中选择九班（三教 302）、阶梯教室、风雨操场或食堂。也可以切换到巡游，跟着镜头看一遍校园。首次加载需要下载约 3.3 MB 的模型，建议使用支持 WebGL 2 的现代浏览器。
+- **选角色**　男生、女生可以步行、跑跳和骑自行车。奶娃可以飞行、捧腹大笑。南门伸缩门会跟随通行状态开合，路上能遇到学生和来往车辆。
+- **找教室**　按 **M** 打开地图，在「可进入」中选择九班（三教 302）、阶梯教室、风雨操场或食堂。靠近可互动的位置时，按 **E** 操作。
+- **换季节**　在「四季」中切换校园景色，冬季还能调节雪量。学生默认穿冬季校服，可以手动换装，或选择「跟随季节」。
+- **听铃声**　调整校园时间和倍速，观察白天、傍晚与夜景的变化。可以试听上、下课铃，也可以关闭自动铃声。
+- **看细节**　走一遍教学楼前的长坡道和国际部的折返坡道，再去北湖看看桥心石座、雕花栏杆和桥墩。
+
+| [阶梯教室](docs/images/hall-entry.jpg) | [风雨操场](docs/images/ui-gym.jpg) |
+| :---: | :---: |
+| ![若士楼中庭](docs/images/hall-entry.jpg) | ![风雨操场内景](docs/images/ui-gym.jpg) |
+
+## 操作
+
+建议使用支持 WebGL 2 的现代浏览器。网页版首次加载需下载约 4.4 MB 的校园模型。想先看全校，可以选择「巡游」跟随镜头浏览。
 
 | 操作 | 快捷键 |
 | --- | --- |
+| 在俯瞰和步行之间切换 | F |
 | 移动、加速 | WASD、Shift |
 | 俯瞰升降 | E 上升，Q 下降 |
+| 查看地图、与场景互动 | M、E |
 | 切换人称、看正面 | V、C |
-| 跳跃或奶娃飞行、骑车 | 空格、X |
-| 截图、隐藏界面、释放鼠标 | K、H、Esc |
+| 跳跃或奶娃飞行、骑车、奶娃大笑 | 空格、X、L |
+| 截图、隐藏界面 | K、H |
 
-手机端可点击右上角横屏按钮切换横屏（横屏下也可点全屏按钮沉浸浏览），左手拖动摇杆，右手滑动环顾。
+电脑上左键点击场景后，移动鼠标环顾，按 **Alt** 或 **Esc** 释放鼠标。手机上可切换横屏，左手拖动摇杆，右手滑动环顾。
 
 ## 毕业留言板
 
@@ -40,23 +52,21 @@
 
 ## 开发与部署
 
-网页用 Three.js 渲染。仓库包含前端源码、压缩 GLB、平面数据和行走范围。GitHub Pages 从 main 分支的 /docs 目录发布。
+前端使用 Three.js，构建使用 Node.js 和 esbuild。仓库已包含压缩模型 [campus.bin](docs/campus.bin)、[平面数据](build/outdoor/plan.json) 和 [通行数据](build/outdoor/walk.bin)，克隆后可直接构建。
 
 ```sh
 cd outdoor
 npm ci
-node build.cjs --pages
+npm run build
+npm run build:pages
 python -m http.server 8080 --directory ../docs
 ```
 
-打开 http://localhost:8080/ 预览。网页使用 Supabase 共享留言，**本地运行网页版也会连接配置中的数据库**。自行部署请先在自己的 Supabase 项目按文件名顺序运行 [迁移脚本](supabase/migrations)，已运行过的脚本请跳过，再把 outdoor/public-api.json 换成自己的 REST 函数地址（/rest/v1/rpc/linchuan_board）和可发布密钥。不要把管理密钥放入网页。访客可读取、新增和删除本浏览器的留言，维护者可在 Supabase 后台管理不当内容。
+- **离线版**　直接打开 `build/outdoor/漫游临川一中.html`，模型和铃声已内嵌。留言仅保存在当前浏览器。
+- **网页版**　打开 [本地预览](http://localhost:8080/)。GitHub Pages 从 `main` 分支的 `/docs` 目录发布，默认优先加载 OSS 模型，失败时回退到同站的 `campus.bin`。
+- **测试**　在 `outdoor` 中运行 `node test-floors.mjs` 检查地面和台阶，运行 `node test-traffic.mjs` 检查车辆通行。生成离线版后可运行 `npm test`，浏览器测试需要本机安装 Chrome。
 
-原始模型压缩在 docs/campus.bin。要生成离线单文件，先在 outdoor 目录执行以下命令。直接打开离线 HTML 时，留言仅保存在当前浏览器。
-
-```sh
-node -e "const fs=require('node:fs');fs.writeFileSync('../build/outdoor/Linchuan_outdoor.glb',require('node:zlib').gunzipSync(fs.readFileSync('../docs/campus.bin')))"
-npm run build
-```
+**本地预览网页版也会连接配置中的 Supabase 数据库。** 自行部署请先在自己的 Supabase 项目按文件名顺序运行[迁移脚本](supabase/migrations)，已运行过的脚本请跳过。再把 `outdoor/public-api.json` 换成自己的 REST 函数地址（`/rest/v1/rpc/linchuan_board`）和可发布密钥，重新构建网页版。不要把管理密钥放入网页。维护者可在 Supabase 后台管理不当内容。
 
 地图参考 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)、Esri / Vantor。漫游交互参考 [swjtu-3d](https://github.com/mukiiiina/swjtu-3d)。
 

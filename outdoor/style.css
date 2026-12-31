@@ -114,7 +114,7 @@ h2{margin:0 0 18px}
  #query{padding:7px 10px}
 }
 #stick{display:none;position:fixed;bottom:115px;left:32px;border:2px solid #fff9;width:100px;height:100px;border-radius:50%;background:#20423f50;touch-action:none;place-items:center}#stick div{width:40px;height:40px;border-radius:50%;background:ivory}
-#load{background:#123d38;color:#fff9e6;display:grid;align-content:center;justify-items:center;text-align:center;font:700 32px SimSun,serif;letter-spacing:6px}#load small{font:14px system-ui;letter-spacing:1.5px;color:#c5e3cb;margin-top:16px}#loadBar{width:min(220px,64vw);height:5px;margin-top:14px;background:#ffffff26;border-radius:99px;overflow:hidden}#loadBar span{display:block;height:100%;width:0%;background:#c5e3cb;border-radius:99px;transition:width .12s linear}html.cached-open #loadBar,html.cached-open #loadText{display:none}
+#load{background:#123d38;color:#fff9e6;display:grid;align-content:center;justify-items:center;text-align:center;font:700 32px SimSun,serif;letter-spacing:6px}#loadWelcome{margin-top:14px;font:500 18px "Microsoft YaHei",sans-serif;letter-spacing:2px}#load small{font:14px system-ui;letter-spacing:1.5px;color:#c5e3cb;margin-top:16px}#loadBar{width:min(220px,64vw);height:5px;margin-top:14px;background:#ffffff26;border-radius:99px;overflow:hidden}#loadBar span{display:block;height:100%;width:0%;background:#c5e3cb;border-radius:99px;transition:width .12s linear}html.cached-open #loadBar,html.cached-open #loadText{display:none}
 @media(max-width:850px){body{--gap:12px}#tip{bottom:194px}#stick{bottom:152px}#place .disabled{display:none}.walking #place{display:none}kbd{display:none}}
 
 #ui #tip{bottom:auto;top:calc(var(--gap) + 65px)}
@@ -229,9 +229,12 @@ h2{margin:0 0 18px}
 }
 
 
+#npcPrompt{position:absolute;width:max-content;max-width:min(232px,42%);height:auto;min-height:32px;padding:6px 12px;border-radius:16px;background:#124d43;color:#fff;box-shadow:0 2px 9px #102b2936;line-height:1.5;font-size:13px;white-space:normal;text-align:left}
+#npcPrompt.speaking{color:white;background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:2px;font-weight:700;font-size:12px;text-shadow:0 1px 3px #000,0 0 2px #000;-webkit-text-stroke:2px #12221fcc;paint-order:stroke fill;text-wrap:balance}
+#npcPrompt.speaking kbd{display:none}
 #boardPrompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);background:#124d43;color:white;border:1px solid #fff9;box-shadow:0 4px 16px #14343155;border-radius:22px;padding:0 18px}
-#boardPrompt kbd{background:#ffefc2;color:#153f38;font-weight:bold}
-#boardPrompt[hidden],#alumni [hidden]{display:none}
+#npcPrompt kbd,#boardPrompt kbd{background:#ffefc2;color:#153f38;font-weight:bold}
+#npcPrompt[hidden],#boardPrompt[hidden],#alumni [hidden]{display:none}
 #alumni{width:548px;max-height:92dvh;padding:30px;-webkit-user-select:text;user-select:text;background:#fffdf5;border-top:5px solid #a23c32}
 #alumni h2{font:700 27px/1.3 STKaiti,KaiTi,serif;margin:12px 0 20px}
 #alumni small{display:block;color:#596f67;line-height:1.6}
@@ -518,3 +521,52 @@ body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,10
 #lessonTalk button:last-child{background:transparent}
 #lessonTalk[hidden]{display:none}
 @media(max-width:740px){#ui #roomBar:not([hidden]){display:grid;grid-template-columns:repeat(6,1fr);width:auto}}
+
+/* Campus time and location */
+#timeCard{position:absolute;top:var(--gap);left:var(--edge-l,var(--edge));width:268px;padding:9px 17px 10px 18px;color:#fcfbf1;background:#153e37f5;clip-path:polygon(10px 0,100% 0,100% calc(100% - 21px),calc(100% - 10px) 100%,0 100%,0 21px);box-shadow:inset 0 0 0 1px #ffffff66;font:600 14px/1.35 "Microsoft YaHei",sans-serif;text-shadow:0 1px 2px #0007}
+#timeCard:before{content:"";position:absolute;left:1px;top:25%;height:54%;width:4px;background:#99d7b7}
+#campusTime,#timeCard>div{display:flex;align-items:center;gap:9px}
+#campusTime{height:34px;padding:0;color:#fcfbf1;font:700 28px/1 Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:inherit}
+#campusTime:hover{background:#ffffff10}
+#campusTime[aria-pressed=false]{opacity:.82}
+#campusTime i{display:flex}
+#campusTime svg{width:23px;height:23px;fill:#ffe785;color:#ffe785}
+#campusTime[data-period="1"] svg{fill:#ffb255;color:#ffb255}
+#campusTime .moon,#campusTime[data-period="2"] i{display:none}
+#campusTime[data-period="2"] .moon{display:block;fill:#f7f4da}
+#schoolDay{margin-left:8px;color:#c1ead5;font:600 1rem/1 "Microsoft YaHei",sans-serif;word-spacing:2px}
+#timeCard>div{margin-top:5px;white-space:nowrap}
+#timeCard>div svg{width:17px;height:17px;flex:none;color:#a4dfc2}
+#timeCard>div i{color:#a4c5b7;font-style:normal}
+#hudPlace{overflow:hidden;text-overflow:ellipsis}
+#ui #schedule{top:calc(var(--gap) + 84px)}
+#ui #schedule #search{margin:0;width:auto}
+@media(max-width:570px),(max-height:540px){
+ #timeCard{width:clamp(145px,45vw,202px);padding:5px 8px 6px 11px;font-size:11px}
+ #campusTime,#timeCard>div{gap:5px}
+ #campusTime{height:26px;font-size:20px}
+ #campusTime svg{width:17px;height:17px}
+ #schoolDay{font-size:11px;word-spacing:0;margin:0}
+ #timeCard #campusTime{gap:4px}
+ #timeCard #schoolDay{letter-spacing:-.25px}
+ #timeCard>div{margin-top:2px}
+ #timeCard>div svg{width:13px;height:13px}
+ #ui #schedule{top:calc(var(--gap) + 60px)}
+}
+@media(max-width:570px) and (orientation:portrait){
+ #ui #schedule{top:calc(var(--gap) + 96px)}
+ #ui #tip{top:158px}
+ #ui #tools button{width:clamp(21px,6vw,29px)}
+ #ui #tools svg{width:16px}
+}
+body.sim-landscape #ui #schedule{top:calc(var(--gap) + 60px)}
+body.pseudo-full:not(.sim-landscape) #ui #schedule{top:calc(var(--gap) + 84px)}
+body.sim-landscape #ui #timeCard{width:182px}
+@media(max-width:350px){
+ #timeCard #campusTime{font-size:18px}
+ #timeCard #schoolDay{font-size:10px}
+}
+@media(max-width:690px) and (orientation:landscape){
+ #ui nav{flex-direction:column;align-items:flex-end}
+ #ui #tip{top:122px}
+}

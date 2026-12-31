@@ -1,3 +1,4 @@
+import {studentHead,batchRigidParts} from './avatar.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -193,7 +194,7 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
   pole(x,.788,329,.153,.06,silver,steel)
   block(x,329,.31,.31,.85)
  }
- for(const x of [65,140])for(let k=0;k<4;k++)box(x,.049,317+k*2.7,.10,.015,1.9,0xe0dacb)
+ for(const x of [65,140])for(let k=x===65?1:0;k<4;k++)box(x,.049,317+k*2.7,.10,.015,1.9,0xe0dacb)
 
  // Four projector heads on each crown and swan-neck street lights.
  for(const x of [66.3,137.1]){
@@ -219,6 +220,43 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
   box(x,8.39,332.93,.37,.12,.95,iron)
   box(x,8.31,332.93,.32,.055,.88,white,bulbs)
  }
+ const tex=(w,h,draw)=>{
+  const c=document.createElement('canvas');c.width=w;c.height=h
+  draw(c.getContext('2d'),w,h)
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
+ }
+ // Two steps and a furled umbrella between the west balustrade and the floodlight.
+ {
+  const x=64.08,z=316.45,yaw=.49,base=0x25252a
+  const local=(g,c,u,h,v,m)=>put(g.rotateY(yaw),c,x+u*Math.cos(yaw)+v*Math.sin(yaw),h,z-u*Math.sin(yaw)+v*Math.cos(yaw),m)
+  for(const [w,d,h] of [[1.78,1.48,.04],[1.41,1.13,.226]]){
+   local(new T.BoxGeometry(w,.17,d),base,0,h+.085,0)
+   local(new T.BoxGeometry(w+.018,.016,d+.018),0x605e59,0,h+.178,0)
+  }
+  block(x,z,2.12,2.02,.42)
+  const label=new T.MeshBasicMaterial({map:tex(512,112,(ctx,w,h)=>{
+   ctx.fillStyle='#18191f';ctx.fillRect(0,0,w,h)
+   ctx.fillStyle='white';ctx.font='bold 94px "Microsoft YaHei",sans-serif'
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('护 学 岗',w/2,h/2)
+  })})
+  const plaque=new T.Mesh(new T.PlaneGeometry(.7,.152),label)
+  plaque.name='南门护学岗';plaque.rotation.y=yaw
+  plaque.position.set(x+.569*Math.sin(yaw),.311,z+.569*Math.cos(yaw));scene.add(plaque)
+  const stem=(r,h,y,c)=>local(new T.CylinderGeometry(r,r,h,20),c,-.485,y,-.31)
+  stem(.17,.065,.444,iron);stem(.062,.12,.532,silver);stem(.026,2.42,1.79,silver)
+  block(x-.575,z-.045,.35,.35,3.05)
+  const cloth=new T.CylinderGeometry(.076,.169,1.93,32,8,true)
+  const p=cloth.attributes.position
+  for(let i=0;i<p.count;i++){
+   const y=p.getY(i),k=(i%33)%2?.83:1.12
+   const f=k*(1-.31*Math.exp(-((y+.42)**2)/.024))
+   p.setXYZ(i,p.getX(i)*f,y+(y<-.94?.055*Math.cos(i%33*Math.PI/2):0),p.getZ(i)*f)
+  }
+  cloth.computeVertexNormals()
+  local(cloth,0x1e2a49,-.485,2.038,-.31)
+  stem(.117,.075,1.62,0x111932)
+  local(new T.SphereGeometry(.082,16,8),0x1e2a49,-.485,3,-.31)
+ }
  for(const [mat,list] of parts){
   const mesh=new T.Mesh(mergeGeometries(list),mat)
   mesh.receiveShadow=true
@@ -227,11 +265,6 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
  }
 
  // --- Guardhouse transparent glass, interior furnishings & 4 security guards ---
- const tex=(w,h,draw)=>{
-  const c=document.createElement('canvas');c.width=w;c.height=h
-  draw(c.getContext('2d'),w,h)
-  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
- }
  const boothGroup=new T.Group();boothGroup.name='南门警务室 · 室内与保安'
  const boothMat=new T.MeshStandardMaterial({color:0xffffff,emissive:0x242628,emissiveIntensity:1,roughness:.78})
  const boothLed=new T.MeshStandardMaterial({color:0xffffff,emissive:0xf4f8ff,emissiveIntensity:.85,roughness:.25})
@@ -365,6 +398,46 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
  pane(1.20,1.27,76.70,1.815,308.90,Math.PI/2)
  pane(1.80,1.17,72.10,1.835,307.60,Math.PI/2)
  for(const sz of [307.90,308.30])bBox(.045,1.27,.035,0xf2f4f7,76.70,1.815,sz)
+ // One rigid leaf swings inward from the booth jamb. North is -Z.
+ const door=new T.Group(),width=2.62
+ door.name='南门内开小门'
+ door.position.set(76.94,0,308)
+ const steelFrame=new T.MeshStandardMaterial({color:0x424b4b,roughness:.42,metalness:.46})
+ const bars=[]
+ for(const x of [.035,width-.035])bars.push(new T.BoxGeometry(.07,1.52,.07).translate(x,.93,0))
+ for(const y of [.245,1.65])bars.push(new T.BoxGeometry(width-.14,.08,.07).translate(width/2,y,0))
+ for(let j=1;j<19;j++)bars.push(new T.CylinderGeometry(.016,.016,1.33,12).translate(.07+j*(width-.14)/19,.945,0))
+ for(const side of [-1,1]){
+  bars.push(new T.CylinderGeometry(.016,.016,.26,12).translate(width-.144,1,side*.106))
+  for(const y of [.88,1.12])bars.push(new T.BoxGeometry(.13,.022,.084).translate(width-.104,y,side*.068))
+ }
+ door.add(new T.Mesh(mergeGeometries(bars),steelFrame))
+ door.add(bBox(width-.14,.09,.063,0x88232a,width/2,.17,0))
+ for(const y of [.36,1.48]){
+  bBox(.14,.085,.075,0x414949,76.88,y,308)
+  bCyl(.049,.049,.16,0x414949,76.94,y,308)
+ }
+ scene.add(door)
+ let progress=0,admitted=false,exiting=false
+ function hitsDoor(x,y,z,angle=door.rotation.y){
+  if(y>1.69||x<76.5||x>80||z<304.9||z>308.42)return false
+  const dx=x-door.position.x,dz=z-door.position.z,c=Math.cos(angle),s=Math.sin(angle)
+  const along=T.MathUtils.clamp(dx*c-dz*s,0,width)
+  return (dx-along*c)**2+(dz+along*s)**2<.36**2
+ }
+ function swingDoor(dt,player){
+  if(!player||Math.hypot(player.x-78.6,player.z-308)>5||(exiting?player.z>310.8:player.z<304.8))admitted=false
+  const next=T.MathUtils.clamp(progress+(admitted?1:-1)*dt/1.55,0,1)
+  if(next===progress)return
+  const angle=T.MathUtils.smoothstep(next,0,1)*Math.PI/2
+  if(player&&hitsDoor(player.x,player.y,player.z,angle)){
+   if(!admitted)admitted=true
+   return
+  }
+  progress=next
+  door.rotation.y=angle
+ }
+
  scene.add(boothGroup)
 
  // 4 Security Guards (1 seated duty inside, 3 standing at gate entrances).
@@ -375,43 +448,62 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
  const gShadeMat=new T.MeshBasicMaterial({map:gShade,transparent:true,depthWrite:false})
  const gMats=new Map(),gBox=new T.BoxGeometry(1,1,1),gSph=new T.SphereGeometry(1,14,10),gCyl=new T.CylinderGeometry(1,1,1,10)
  const gMat=(c,r=.72)=>{const k=c+'|'+r;if(!gMats.has(k))gMats.set(k,new T.MeshStandardMaterial({color:c,roughness:r}));return gMats.get(k)}
- const guardAnims=[]
- function makeGuard(x,y,z,yaw,{seated=false,vest=false,phase=0}={}){
+ const guardAnims=[],guards=[]
+ function makeGuard(x,y,z,yaw,{seated=false,vest=false,phase=0,canTalk=false}={}){
   const root=new T.Group();root.position.set(x,y,z);root.rotation.y=yaw
   const add=(p,geo,c,px,py,pz,sx,sy,sz,r=.72)=>{
    const m=new T.Mesh(geo,gMat(c,r));m.position.set(px,py,pz);m.scale.set(sx,sy,sz);m.castShadow=!seated;m.receiveShadow=true;p.add(m);return m
   }
   const navy=0x182234,shirt=vest?0x1c2f4f:0x5c8ec4,skin=0xebb892,dark=0x181a1e,goldC=0xe6b84c,lime=0xd4e83a,band=0xc92a2a
-  const hip=seated?.50:.88
+  const hip=seated?.50:.91
   const chest=new T.Group();chest.position.set(0,hip,0);root.add(chest)
-  // Pelvis & torso.
-  add(chest,gBox,navy,0,.02,0,.32,.14,.21)
-  add(chest,gBox,shirt,0,.28,0,.35,.42,.22)
-  add(chest,gBox,dark,0,.09,0,.34,.055,.23,.45)
-  add(chest,gBox,0xcfd6de,0,.09,-.118,.06,.045,.015,.3)
-  add(chest,gBox,dark,.15,.11,-.05,.045,.11,.06,.5) // waist radio
-  // Collar, tie, chest badge, shoulder epaulettes & red duty armband.
-  add(chest,gBox,0xffffff,0,.50,-.02,.15,.04,.16)
-  add(chest,gBox,navy,0,.36,-.115,.045,.24,.02)
-  add(chest,gBox,goldC,-.09,.38,-.116,.045,.045,.012,.35)
-  for(const s of [-1,1])add(chest,gBox,goldC,s*.14,.495,0,.07,.018,.08,.35)
-  if(vest){
-   add(chest,gBox,lime,0,.26,0,.375,.36,.24,.55)
-   for(const ry of [.19,.33])add(chest,gBox,0xeef2f5,0,ry,0,.382,.038,.246,.22)
+  // Tailored uniform, waist belt and collar.
+  const shape=(color,rings,depth)=>{
+   const geo=new T.LatheGeometry(rings.map(([h,r])=>new T.Vector2(r,h)),28)
+   add(chest,geo,color,0,0,0,1,1,depth)
   }
-  add(chest,gBox,band,-.225,.33,0,.02,.08,.11)
+  add(chest,gSph,navy,0,.015,0,.183,.108,.122)
+  shape(shirt,[[.06,.17],[.14,.18],[.21,.173],[.36,.202],[.45,.215],[.493,.189],[.533,.083],[.533,0]],.65)
+  shape(dark,[[.065,.182],[.12,.185]],.68)
+  add(chest,gBox,0xcfd6de,0,.093,-.127,.065,.044,.012,.3)
+  add(chest,gBox,dark,.176,.12,-.055,.052,.115,.07)
+  add(chest,gCyl,skin,0,.554,0,.058,.132,.06)
+  if(vest){
+   shape(lime,[[.126,.187],[.35,.211],[.456,.221],[.506,.14]],.68)
+   for(const [h,r] of [[.2,.199],[.37,.215]])shape(0xeef2f5,[[h,r],[h+.035,r+.004]],.69)
+  }else{
+   add(chest,gBox,navy,0,.37,-.14,.038,.23,.016).rotation.x=-.066
+   add(chest,gSph,navy,0,.488,-.13,.026,.032,.022)
+  }
+  for(const s of [-1,1]){
+   add(chest,gBox,0x93b9dc,s*.045,.494,-.098,.058,.071,.013).rotation.set(.48,-s*.28,-s*.58)
+   add(chest,gBox,navy,s*.158,.504,0,.084,.016,.069).rotation.z=-s*.27
+   add(chest,gBox,goldC,s*.164,.514,0,.012,.008,.065).rotation.z=-s*.27
+   if(!vest){
+    add(chest,gBox,0x507eaa,s*.097,.317,-.112,.083,.084,.012).rotation.y=-s*.34
+    add(chest,gBox,0x80a9cb,s*.097,.354,-.12,.088,.021,.013).rotation.y=-s*.34
+    add(chest,gBox,navy,s*.097,.395,-.124,.072,.025,.012).rotation.y=-s*.34
+   }
+  }
+  add(chest,gSph,goldC,-.092,.397,-.136,.017,.018,.007,.35)
   // Arms.
   for(const s of [-1,1]){
-   const arm=new T.Group();arm.position.set(s*.215,.44,0);chest.add(arm)
+   const arm=new T.Group();arm.position.set(s*.207,.44,0);chest.add(arm)
    if(seated){
     arm.rotation.x=.55
     add(arm,gCyl,shirt,0,-.15,0,.052,.28,.052)
     add(arm,gSph,skin,0,-.29,-.02,.042,.042,.042)
    }else{
-    arm.rotation.z=s*.07
-    add(arm,gCyl,shirt,0,-.18,0,.052,.36,.052)
-    add(arm,gCyl,shirt,0,-.41,-.02,.045,.22,.045)
-    add(arm,gSph,skin,0,-.53,-.03,.042,.044,.042)
+    arm.rotation.z=s*.105
+    add(arm,gSph,shirt,0,0,0,.069,.064,.075)
+    add(arm,new T.CylinderGeometry(.071,.055,.30,16),shirt,0,-.146,0,1,1,1)
+    if(s===-1)add(arm,gCyl,band,0,-.132,0,.068,.068,.068)
+    add(arm,gSph,shirt,0,-.298,0,.056,.058,.056)
+    add(arm,new T.CylinderGeometry(.056,.038,.244,16),shirt,0,-.414,-.027,1,1,1).rotation.x=.23
+    add(arm,gCyl,navy,0,-.535,-.055,.041,.031,.041).rotation.x=.23
+    add(arm,gSph,skin,0,-.582,-.064,.031,.059,.044)
+    add(arm,gSph,skin,-s*.019,-.589,-.097,.015,.041,.016)
+    for(let j=0;j<4;j++)add(arm,gSph,skin,0,-.63,-.095+j*.02,.013,.041-j*.002,.011)
    }
   }
   // Legs & boots.
@@ -421,40 +513,50 @@ export function buildSouthGate(scene,pillars,surfaces,fencePosts){
     add(root,gCyl,navy,s*.10,.26,-.36,.058,.40,.058)
     add(root,gBox,dark,s*.10,.06,-.42,.10,.09,.22,.42)
    }else{
-    add(root,gCyl,navy,s*.10,hip*.72,0,.072,.44,.072)
-    add(root,gCyl,navy,s*.10,hip*.26,0,.058,.42,.058)
-    add(root,gBox,dark,s*.10,.045,-.05,.10,.09,.22,.42)
+    add(root,new T.CylinderGeometry(.085,.069,.47,16),navy,s*.10,.666,0,1,1,1)
+    add(root,new T.CylinderGeometry(.07,.057,.397,16),navy,s*.10,.254,0,1,1,1)
+    add(root,gSph,dark,s*.10,.056,-.052,.074,.058,.144,.42)
    }
   }
-  // Head & peaked security cap.
-  const head=new T.Group();head.position.set(0,.62,0);chest.add(head)
-  add(head,gCyl,skin,0,-.09,0,.058,.12,.058)
-  add(head,gSph,skin,0,.03,0,.105,.122,.108)
-  add(head,gSph,0x231e1b,0,.06,.02,.108,.095,.105)
-  for(const s of [-1,1])add(head,gSph,0x1d1714,s*.038,.03,-.101,.011,.011,.008)
-  add(head,gBox,0xc27b68,0,-.03,-.102,.038,.009,.01)
-  // Peaked cap.
-  add(head,gCyl,0x182742,0,.115,0,.112,.065,.118)
-  add(head,gCyl,0x182742,0,.145,-.005,.128,.032,.135)
-  add(head,gCyl,goldC,0,.098,0,.114,.014,.12,.35)
-  add(head,gBox,dark,0,.085,-.128,.15,.018,.09,.25) // glossy visor
-  add(head,gSph,goldC,0,.122,-.122,.024,.024,.01,.28) // cap badge
+  const {head,lids}=studentHead(false,0,null,false,true)
+  head.scale.set(.64,.645,.661)
+  head.position.set(0,.682,-.018)
+  chest.add(head)
+  add(head,gCyl,navy,0,.115,0,.193,.103,.202)
+  add(head,gSph,0x243450,0,.172,-.01,.222,.062,.229)
+  add(head,gCyl,goldC,0,.086,0,.196,.01,.205,.35)
+  add(head,gSph,dark,0,.061,-.185,.156,.013,.113,.26).rotation.x=-.12
+  add(head,gSph,goldC,0,.128,-.21,.034,.038,.01,.28)
+  add(head,gSph,navy,0,.13,-.217,.02,.023,.007)
+  batchRigidParts(head);batchRigidParts(lids);batchRigidParts(chest)
   if(!seated){
    const sh=new T.Mesh(new T.PlaneGeometry(.76,.76).rotateX(-Math.PI/2),gShadeMat)
    sh.position.set(0,.012,0);root.add(sh)
    block(x,z,.55,.55,1.8)
   }
   scene.add(root)
-  guardAnims.push({head,chest,hip,phase})
+  const guard=canTalk&&{
+   // Talk through the campus-side service window, even when the desk hides the officer.
+   position:seated?new T.Vector3(76.82,y,307.08):root.position,
+   height:seated?1.35:1.58,name:seated?'值班保安':'南门保安',topic:seated?'exitGate':'gate',
+   inReach(p){return seated?p.z<308&&p.x>76.8:p.z>=308},
+   openDoor(){exiting=seated;admitted=true}
+  }
+  if(guard)guards.push(guard)
+  guardAnims.push({head,lids,chest,hip,phase,guard})
  }
- makeGuard(75.20,.14,308.25,-Math.PI/2-.10,{seated:true,vest:false,phase:0})
- makeGuard(78.95,.08,309.55,Math.PI+.22,{seated:false,vest:false,phase:1.7})
+ makeGuard(75.20,.14,308.25,-Math.PI/2-.10,{seated:true,vest:false,phase:0,canTalk:true})
+ makeGuard(78.95,.08,309.55,Math.PI+.22,{seated:false,vest:false,phase:1.7,canTalk:true})
  makeGuard(90.6,.04,309.3,Math.PI-.28,{seated:false,vest:true,phase:3.1})
  makeGuard(116.9,.04,309.3,Math.PI+.25,{seated:false,vest:true,phase:4.6})
 
- return {lights,update(t){
+ return {lights,guards,hitsDoor,update(t,dt,player,active){
+  swingDoor(dt,player)
   for(const g of guardAnims){
-   g.head.rotation.y=Math.sin(t*.42+g.phase)*.16
+   const talking=g.guard&&active===g.guard
+   g.head.rotation.y=talking?-.22:Math.sin(t*.42+g.phase)*.16
+   g.head.rotation.x=talking?.066*Math.sin(t*4):0
+   g.lids.scale.y=1-.96*Math.max(0,Math.cos(t*1.55+g.phase))**180
    g.chest.position.y=g.hip+Math.sin(t*1.6+g.phase)*.005
   }
  },setTheme(i){

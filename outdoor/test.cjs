@@ -81,11 +81,23 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.mouse.click(768,380)
   await page.waitForFunction(()=>document.pointerLockElement!==null)
   const start=await state();console.log('start',start)
-  await page.mouse.move(830,380,{steps:4})
-  await page.waitForTimeout(600)
+  await page.evaluate(async()=>{
+   for(const dx of [15,16,15,16]){
+    document.querySelector('#world').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:dx}))
+    await new Promise(requestAnimationFrame)
+   }
+  })
+  await page.waitForTimeout(250)
   const turned=await state();console.log('turned',turned)
   // The radar draws -yaw, so moving right increases its angle.
-  assert(start[0]&&Math.abs(turned[1]-start[1]-62*.004)<.015,'62 px of mouse movement should turn about 0.248 radians')
+  assert(start[0]&&Math.abs(turned[1]-start[1]-62*.00165)<.002,'normal mouse travel')
+  await page.evaluate(()=>document.querySelector('#world').dispatchEvent(
+   new MouseEvent('mousemove',{bubbles:true,movementX:1200})))
+  await page.waitForFunction(a=>window.angle>a+.01,turned[1])
+  const stopped=(await state())[1]
+  assert(stopped-turned[1]<=.111,'limit pointer-lock spikes')
+  await page.waitForTimeout(400)
+  assert(Math.abs((await state())[1]-stopped)<.001,'no residual turn after mouse stops')
   await page.mouse.down();await page.mouse.up()
   assert((await state())[0])
   await page.keyboard.press('Alt')
@@ -124,13 +136,13 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   }
   await page.click('#results button')
   await page.waitForSelector('#ui.in-302')
-  const pos=await page.evaluate(()=>window.center)
-  assert(Math.abs(pos[1]-330.1)<1)
+  const room=require('../build/outdoor/plan.json').classrooms.find(([id,floor,num])=>id==='TEACH_W2'&&floor===3&&num===2)
+  await page.waitForFunction(z=>Math.abs(window.center[1]-z)<1,300+1.65-room[9])
   await page.keyboard.down('w')
   try{
-   await page.waitForFunction(()=>document.querySelectorAll('#roomBar button:not([hidden])').length===8&&document.querySelector('#roomBar').hidden===false,null,{timeout:8000})
+   await page.waitForFunction(()=>document.querySelectorAll('#roomBar button:not([hidden])').length===11&&document.querySelector('#roomBar').hidden===false,null,{timeout:8000})
   }finally{await page.keyboard.up('w')}
-  assert.equal(await page.locator('#roomBar button:visible').count(),8)
+  assert.equal(await page.locator('#roomBar button:visible').count(),11)
   assert(await page.locator('.hotspot:visible').count()<=1)
   await page.click('#roomBar button[title="开启空调"]')
   assert(await page.isVisible('#roomBar button[title="关闭空调"]'))
@@ -168,16 +180,19 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
    },x)
    await page.waitForTimeout(700)
    await page.keyboard.down('Shift');await page.keyboard.down('w')
-   await page.waitForFunction(()=>window.center[1]<286.5)
-   await page.waitForTimeout(950)
-   await page.keyboard.up('w');await page.keyboard.up('Shift')
+   await page.waitForFunction(()=>window.center[1]<417.5,null,{timeout:10000})
+   await page.keyboard.up('Shift')
+   // Walk the last metre so the stopping point is measured at walking speed.
+   await page.waitForFunction(x=>window.center[1]<(x===43?416.5:415),x,{timeout:10000})
+   await page.waitForTimeout(400)
+   await page.keyboard.up('w')
    await page.waitForTimeout(400)
    return page.evaluate(()=>window.center[1]-300)
   }
-  // The updated courtyard mask blocks x=48 before the balcony.
+  // Approach the balcony wall and the open walkway on the current floor plan.
   const wall=await approach(43)
   await shot('wall-stop')
-  const opening=await approach(54)
+  const opening=await approach(62)
   console.log({wall,opening})
   assert(wall>116&&wall<116.5&&opening<115,'balcony wall blocks movement but passage stays open')
   assert(!errors.length);return
@@ -211,7 +226,7 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.click('#search')
   await page.locator('#map').evaluate(map=>{
    const r=map.getBoundingClientRect(),s=Math.min(r.width/1120,r.height/1360)
-   map.onclick({clientX:r.left+r.width/2+96*s,clientY:r.top+r.height/2+138*s})
+   map.onclick({clientX:r.left+r.width/2+111*s,clientY:r.top+r.height/2+142*s})
   })
   await page.waitForTimeout(700)
   await page.mouse.click(230,390)
@@ -226,7 +241,13 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   const start=await pos()
   // Pointer lock keeps looking between clicks. Align with the stair axis.
   const angle=await page.evaluate(()=>window.angle)
-  await page.mouse.move(410-Math.round(angle/.004),390,{steps:8})
+  await page.evaluate(async angle=>{
+   const n=Math.ceil(Math.abs(angle)/.04)
+   for(let i=0;i<n;i++){
+    document.querySelector('#world').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,movementX:Math.round(-angle/n/.00165)}))
+    await new Promise(requestAnimationFrame)
+   }
+  },angle)
   await shot('stairs-up')
   const turned=await pos();console.log({start,turned})
   assert(Math.abs(turned[1]-start[1])<.01&&Math.hypot(turned[0]-start[0],turned[2]-start[2])<.4,'turn around the neck')
@@ -291,12 +312,13 @@ const {chromium}=require("playwright-core"),{pathToFileURL}=require("url"),asser
   await page.mouse.move(610,380);await page.mouse.down()
   await page.mouse.move(630,380);await page.waitForTimeout(400)
   const anchor=await eye(),heading=(await view()).angle
-  const locked=await page.evaluate(()=>{
+  const locked=await page.evaluate(async()=>{
    const canvas=document.querySelector('#world')
    window.turnSamples=[]
-   for(let i=1;i<=60;i++)canvas.dispatchEvent(new MouseEvent('mousemove',{
-    bubbles:true,buttons:1,movementX:90
-   }))
+   for(let i=1;i<=120;i++){
+    canvas.dispatchEvent(new MouseEvent('mousemove',{bubbles:true,buttons:1,movementX:45}))
+    await new Promise(requestAnimationFrame)
+   }
    return document.pointerLockElement===canvas
   })
   await page.waitForTimeout(400)

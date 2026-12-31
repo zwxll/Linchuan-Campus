@@ -1,3 +1,4 @@
+import {fleet} from './vehicles.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {roadNoise,concrete} from './road-surface.js'
@@ -438,6 +439,8 @@ export function buildHallExterior(scene,buildings,pillars,closeDetails,roads,pla
  block(201.35,6.8,229.94,6.7,8.8,.28)
  box(199.29,1.2,229.95,2.22,2.4,.3,brick)
  block(199.29,1.2,229.95,2.22,2.4,.3)
+ // Close the upper return above the stairwell and the lower connecting roof.
+ box(196.55,14.36,239.25,3.3,3.14,33.44,0xffffff,masonry)
  box(198.21,6.48,226.1,.08,12.84,7.4,0xffffff,masonry)
  box(201.4,12.81,229.99,6.6,1.46,.08,0xffffff,[1070,4,910,154])
  add(new T.CylinderGeometry(.068,.068,11.55,12).translate(204.53,5.79,229.66),cream)
@@ -779,14 +782,8 @@ export function buildHallExterior(scene,buildings,pillars,closeDetails,roads,pla
  for(const [x,z,w,d] of [[182.2,282,.1,6],[187.65,281.75,.1,6.5],[186.35,275,14.7,.1],[190.7,278.5,12.6,.1],[193.7,271,.1,8],[197,273,.1,11]]){
   box(x,.092,z,w,.012,d,white)
  }
- // Parked bicycles and step-through e-bikes. Use low-sided tubes for the frames.
- const V=T.Vector3
- function tube(a,b,r,c){
-  const dir=b.clone().sub(a)
-  const g=new T.CylinderGeometry(r,r,dir.length(),5)
-  g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new V(0,1,0),dir.normalize()))
-  add(g.translate(...a.clone().lerp(b,.5).toArray()),c)
- }
+ const parked=[fleet(scene,'bike',77),fleet(scene,'scooter',90)]
+ const counts=[0,0]
  for(const [start,z,n,motor] of [[148,238,12,0],[149,255,12,0],[149,261,17,0],[163,231,7,0],[163,243,7,0],[163,251,7,0],[173,227,22,1],[173,239,14,1],[173,251,18,1],[184,259,12,1],[154,271,15,0],[202,257,8,1],[212,273,8,1],[202,287,8,1]]){
   const paint=motor?0xf63d31:white
   for(const s of [-1,1]){
@@ -797,33 +794,10 @@ export function buildHallExterior(scene,buildings,pillars,closeDetails,roads,pla
    const x=start+i*.88
    if((i*3+z)%8<3||pillars.some(b=>b.min.x<x+.33&&b.max.x>x-.33&&b.min.z<z+.95&&b.max.z>z-.95&&b.min.y<1.3))continue
    block(x,.65,z,.62,1.3,1.85)
-   add(new T.CircleGeometry(.5,10).rotateX(-Math.PI/2).scale(.62,1,1.87).translate(x,.086,z),0x373737)
-   const r=motor?.215:.32,c=(motor?[0x96afa4,0xeae3d5,0x303436,0xf2eee6,0x756861]:[0x47535c,0x852d32,0x22292e,0xe7e6d6,0x347993])[i%5]
-   const p=(h,d)=>new V(x,h,z+d)
-   for(const d of [-.57,.57]){
-    add(new T.TorusGeometry(r,motor?.067:.032,4,12).rotateY(Math.PI/2).translate(x,r+.11,z+d),0x181e23)
-    tube(p(.11,d),p(2*r+.11,d),.012,steel)
-    tube(p(r+.11,d-r),p(r+.11,d+r),.012,steel)
-   }
-   tube(p(r+.11,.57),p(1.09,.36),.037,c)
-   tube(p(.36,0),p(r+.11,-.57),.036,c)
-   if(!motor)tube(p(.81,-.18),p(.79,.45),.025,c)
-   tube(p(.36,0),p(.91,-.21),.034,steel)
-   tube(p(.36,0),p(motor?.36:.79,.45),.038,c)
-   tube(p(r+.11,-.57),p(.81,-.18),.027,c)
-   box(x,1.09,z+.36,.57,.052,.055,dark)
-   add(new T.SphereGeometry(1,8,4).scale(motor?.24:.12,.075,motor?.39:.16).translate(x,.92,z-.24),dark)
-   if(motor){
-    box(x,.34,z,.4,.08,.7,dark)
-    for(const s of [-1,1]){
-     tube(new V(x+s*.18,1.08,z+.36),new V(x+s*.29,1.31,z+.4),.014,dark)
-     box(x+s*.29,1.31,z+.4,.14,.09,.045,dark)
-    }
-    box(x,.61,z-.27,.41,.49,.67,c)
-    add(new T.SphereGeometry(1,8,5).scale(.24,.38,.15).translate(x,.72,z+.46),c)
-    box(x,.93,z+.59,.25,.12,.07,white)
-   }
+   const color=(motor?[0x96afa4,0xeae3d5,0x303436,0xf2eee6,0x756861]:[0x47535c,0x852d32,0x22292e,0xe7e6d6,0x347993])[i%5]
+   parked[motor].place(counts[motor]++,x,.095,z,0,color)
   }
  }
+ for(const vehicles of parked)vehicles.finish(closeDetails,32)
  batch(32)
 }

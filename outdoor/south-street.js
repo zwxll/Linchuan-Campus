@@ -1,3 +1,4 @@
+import {fleet} from './vehicles.js'
 import * as T from 'three'
 
 // The street faces north (-Z), so the east shops appear on the left from campus.
@@ -192,22 +193,17 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
   }
  }
  // A small row of parked electric scooters leaves a clear walking strip by the shops.
- const tire=new T.CylinderGeometry(.225,.225,.12,10).rotateZ(Math.PI/2)
+ const scooters=fleet(group,'scooter',27)
+ let parkedCount=0
  for(const start of [42,69,86,96,111,120,139,153,178]){
   pillars.push(new T.Box3(new T.Vector3(start-.23,0,359.05),new T.Vector3(start+2.11,1.14,360.78)))
   for(let j=0;j<3;j++){
    const x=start+j*.94,z=359.8+j%2*.23
    const paint=[0x973838,0xe1d6b5,0x377185,0x3f5365,0xc58370][(start+j)%5]
-   for(const s of [-1,1])part(tire,x,.27,z+s*.59,1,1,1,0x262628)
-   box(x,.34,z,.35,.1,1.25,dark)
-   box(x,.54,z+.38,.46,.34,.76,paint)
-   box(x,.75,z+.32,.45,.12,.76,0x272626)
-   box(x,.66,z-.51,.39,.54,.17,paint)
-   box(x,.99,z-.51,.09,.24,.09,dark)
-   box(x,1.1,z-.51,.65,.065,.075,dark)
-   box(x,1.06,z-.57,.23,.16,.12,ivory)
+   scooters.place(parkedCount++,x,.045,z,Math.PI,paint)
   }
  }
+ scooters.finish(closeDetails,60)
  // Hatching on the school side, inside the bollards and clear of the traffic lanes.
  const stripe=new T.BoxGeometry(.095,.009,3.22)
  for(const s of [-1,1]){

@@ -58,7 +58,7 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{ground,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
+ const [gridBuf,{ground,encounter,hitsDoor,hitsCar,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -169,6 +169,7 @@ async function start(){
  }
  const bodyBox=new T.Box3()
  function hitsWall(x,y,z){
+  if(hitsDoor(x,y,z)||hitsCar(x,y,z,ride))return true
   ensureWalkData()
   point.set(x,y,z)
   if(dividers.some(box=>box.containsPoint(point)))return true
@@ -184,6 +185,7 @@ async function start(){
  const flyBox=new T.Box3(),flyTri=new T.Triangle(),flyV0=new V(),flyV1=new V(),flyV2=new V()
  const downRay=new T.Raycaster(new V(),new V(0,-1,0)),upRay=new T.Raycaster(new V(),new V(0,1,0)),vHits=[]
  function hitsAir(x,y,z){
+  if(hitsDoor(x,y,z)||hitsCar(x,y,z))return true
   ensureWalkData()
   flyBox.min.set(x-.28,y+.14,z-.28)
   flyBox.max.set(x+.28,y+1.18,z+.28)
@@ -353,7 +355,11 @@ async function start(){
  for(const id of ['ride','jump','viewMode','front','laugh','soar']){
   $(id).addEventListener('click',e=>{if(seated){e.stopImmediatePropagation();toast('请先按 E 起身')}},true)
  }
- $('ride').onclick=()=>{if(role!==2&&!landing){ride=!ride;if(ride)jumpY=jumpVy=landRecoil=0;heading=yaw;steer=0;stepGoal=null;skills()}}
+ $('ride').onclick=()=>{
+  if(role===2||landing)return
+  if(!ride&&hitsCar(focus.x,focus.y,focus.z,true))return toast('请远离车辆再骑行')
+  ride=!ride;if(ride)jumpY=jumpVy=landRecoil=0;heading=yaw;steer=0;stepGoal=null;skills()
+ }
  $('jump').onclick=()=>{
   if(!walking||role===2||ride||landing||air||jumpY>0||jumpVy>0)return
   jumpVy=5.4;landRecoil=0;skills()
@@ -407,10 +413,10 @@ async function start(){
   if(camera.matrix.elements.some((v,i)=>Math.abs(v-previousCamera.elements[i])>1e-5)){
    previousCamera.copy(camera.matrix)
    lastMotion=t
-   if(frameMs>27&&renderer.getPixelRatio()===fullRatio){
-    renderer.setPixelRatio(Math.min(fullRatio*.82,1.05))
+   if(frameMs>24&&renderer.getPixelRatio()===fullRatio){
+    renderer.setPixelRatio(Math.min(fullRatio*.76,1,Math.sqrt(850000/(viewW()*viewH()))))
    }
-  }else if(!pointers.size&&t-lastMotion>450&&renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
+  }else if(!pointers.size&&t-lastMotion>1800&&renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
  }
  resize();window.onresize=()=>{
   stick.onpointercancel()
@@ -426,6 +432,7 @@ async function start(){
   $('spot').textContent=byId[current][1];$('number').textContent=String(all.indexOf(byId[current])+1).padStart(2,'0')
  }
  function visit(id,foot=false,pt=null,smooth=true){
+  if(encounter.active)endChat()
   if(seated)stand302()
   if(foot)ensureWalkData()
   releasePad()
@@ -546,22 +553,27 @@ async function start(){
  }
  // The ground walk mask cannot represent overhead stairs or multiple floors.
  const boom=new T.Raycaster(),hits=[]
+ const boomCenter=new V(),nearbyParts=[]
+ let boomRadius=0
  function clearDistance(origin,offset,length){
   ensureWalkData()
   if(classrooms.cameraLimit)length=classrooms.cameraLimit(origin,offset,length)
   boom.set(origin,offset);boom.far=length+.3
-  for(const mesh of buildings){
-   // Thin balusters otherwise retract the camera at every post.
-   if(mesh.material.name==='楼梯不锈钢'||mesh.material.name==='不锈钢栏杆'||mesh.material.name==='教室玻璃'||mesh.material.name==='礼堂幕墙透玻'||mesh.material.name==='礼堂采光透玻')continue
-   const box=mesh.geometry.boundingBox
-   if(box.distanceToPoint(origin)>boom.far||!boom.ray.intersectsBox(box))continue
-   const parts=cameraParts.get(mesh)
-   if(!parts)mesh.raycast(boom,hits)
-   else for(const part of parts){
-    const bounds=part.geometry.boundingBox
-    if(bounds.distanceToPoint(origin)<=boom.far&&boom.ray.intersectsBox(bounds))part.raycast(boom,hits)
+  // A turn changes the ray, not the nearby static geometry. Refresh only
+  // when the entire new camera reach no longer fits inside the cached sphere.
+  if(boomCenter.distanceTo(origin)+boom.far>boomRadius){
+   boomCenter.copy(origin);boomRadius=boom.far+2
+   nearbyParts.length=0
+   for(const mesh of buildings){
+    // Thin balusters otherwise retract the camera at every post.
+    if(mesh.material.name==='楼梯不锈钢'||mesh.material.name==='不锈钢栏杆'||mesh.material.name==='教室玻璃'||mesh.material.name==='礼堂幕墙透玻'||mesh.material.name==='礼堂采光透玻')continue
+    if(mesh.geometry.boundingBox.distanceToPoint(origin)>boomRadius)continue
+    const parts=cameraParts.get(mesh)
+    if(!parts)nearbyParts.push(mesh)
+    else for(const part of parts)if(part.geometry.boundingBox.distanceToPoint(origin)<=boomRadius)nearbyParts.push(part)
    }
   }
+  for(const part of nearbyParts)if(boom.ray.intersectsBox(part.geometry.boundingBox))part.raycast(boom,hits)
   for(const hit of hits)length=Math.min(length,Math.max(0,hit.distance-.3))
   hits.length=0
   if(offset.y<0)length=Math.min(length,(origin.y-focus.y-.25)/-offset.y)
@@ -573,12 +585,16 @@ async function start(){
   return surfaceAt(focus.x-forward*s+side*c,focus.z-forward*c-side*s,focus.y,true)??focus.y
  }
  function update(dt,t){
-  // Spread bursts of mouse events over frames without changing the total turn.
+  // Smooth mouse bursts and bound the rotation of a single slow frame.
   if(pendingYaw||pendingTilt){
-   const k=Math.abs(pendingYaw)+Math.abs(pendingTilt)<.0001?1:1-Math.exp(-dt*38)
+   const delta=Math.hypot(pendingYaw,pendingTilt)
+   // On foot, consume this frame's input once. Never replay excess motion.
+   const k=walking?Math.min(1,clamp(dt*4.8,.045,.11)/delta)
+    :delta<.0005?1:Math.min(1-Math.exp(-dt*32),.115/delta)
    yaw+=pendingYaw*k
    tilt=clamp(tilt+pendingTilt*k,walking?-1.25:-1.55,walking&&!firstPerson?1.27:1.55)
-   pendingYaw*=1-k;pendingTilt*=1-k
+   if(walking)pendingYaw=pendingTilt=0
+   else{pendingYaw*=1-k;pendingTilt*=1-k}
   }
   if(!paused)clock+=dt
   if(tour&&!paused){
@@ -699,7 +715,7 @@ async function start(){
    // Keep the camera above ground even when zooming or tilting after a descent.
    focus.y=clamp(focus.y,1.6-(eyeOffset?.y??dist*Math.sin(tilt)),350)
   }
-  const fov=seated?66:walking&&firstPerson?96:49
+  const fov=seated||walking&&firstPerson?66:49
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   camera.rotation.set(-tilt,yaw,0,'YXZ');camera.position.copy(focus)
   if(!walking)camera.position.add(eyeOffset??new V(0,0,dist).applyQuaternion(camera.quaternion))
@@ -708,16 +724,23 @@ async function start(){
    player.root.visible=false
   }else if(firstPerson){
    player.root.visible=true
-   player.eye(role,camera.position)
+   if(role===2||ride)player.eye(role,camera.position)
+   else{
+    // Anchor the eye to the student's feet and heading, independent of stride and sprint lean.
+    const scale=role===1?.956:1
+    camera.position.copy(player.root.position)
+    camera.position.x-=Math.sin(yaw)*.166*scale
+    camera.position.z-=Math.cos(yaw)*.166*scale
+    camera.position.y+=1.59*scale
+   }
   }else{
    const offset=new V(0,0,1).applyQuaternion(camera.quaternion)
-   const sprintCam=!!(walking&&(keys.ShiftLeft||keys.ShiftRight)&&!ride&&!air&&!landing&&!laugh&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD))
-   chase=T.MathUtils.damp(chase,role===2?(laugh?3.64:4.15+.72*flight.speed+(sprintCam?.45:0)):ride?5.6:4.85+(sprintCam?.45:0),11,dt)
+   chase=T.MathUtils.damp(chase,role===2?(laugh?3.64:4.15+.72*flight.speed):ride?5.6:4.85,11,dt)
    let length=chase*range*(viewH()<690&&viewH()>540?1.16:1)
    camera.position.y+=bodyOffset+jumpY*.55+(role===2?1.02:1.34)
    length=clearDistance(camera.position,offset,length)
    // Retract immediately; ease back out after clearing the obstacle.
-   followDistance=length<followDistance?length:T.MathUtils.damp(followDistance,length,8,dt)
+   followDistance=length<followDistance?length:T.MathUtils.damp(followDistance,length,5,dt)
    player.root.visible=followDistance>1
    camera.position.addScaledVector(offset,followDistance)
   }
@@ -730,7 +753,7 @@ async function start(){
   }
   motionResolution(dt,t)
   board.update(clock,walking?focus:null)
-  draw(clock,walking,dt,walking?focus:null)
+  draw(clock,walking,dt,walking?(landing||focus):null,ride)
  }
  const ray=new T.Raycaster(),pointers=new Map()
  function pick(e){
@@ -769,8 +792,9 @@ async function start(){
    return
   }
   if(!walking&&!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
-  pendingYaw-=dx*(walking?.004:.0012)
-  pendingTilt+=dy*(walking?.0032:.001)
+  // Bound the backlog so a pointer-lock spike cannot keep turning after release.
+  pendingYaw=clamp(pendingYaw-dx*(walking?.00165:.0012),-.24,.24)
+  pendingTilt=clamp(pendingTilt+dy*(walking?.00115:.001),-.16,.16)
  })
  function unlock(){
   freeLook=false
@@ -831,7 +855,7 @@ async function start(){
    if(oldGap&&gap)zoom(oldGap/gap);oldGap=gap;return
   }
   if(walking){
-   yaw-=dx*.005;tilt=clamp(tilt+dy*.004,-1.25,firstPerson?1.55:1.27)
+   pendingYaw-=dx*.0036;pendingTilt+=dy*.0027
   }else if(eyeOffset){
    // Keep the eye fixed relative to the pan anchor; rotate only the view.
    if(!eyeOffset)eyeOffset=camera.position.clone().sub(focus)
@@ -937,6 +961,40 @@ async function start(){
   chartDraw(false)
  }
  const map=$('map'),radar=$('radar'),dots=[]
+ // Share the minimap's footprint data and refresh cadence.
+ const areas=plan.blocks.filter(([id])=>byId[id]).map(([id,points])=>{
+  const path=new Path2D()
+  for(const [x,z] of points)path.lineTo(x,z)
+  path.closePath()
+  return [id,path]
+ })
+ const areaTest=document.createElement('canvas').getContext('2d')
+ function updateTimeCard(){
+  let place=current==='ALL'?'临川一中 · 上顿渡校区':byId[current][1]
+  if(walking&&rm302?.inZone(focus))place='三教 302 · 3 层'
+  else if(walking){
+   const {x,y,z}=focus
+   const area=areas.find(([,path])=>areaTest.isPointInPath(path,x,z))
+   if(area){
+    const id=area[0]
+    place=byId[id][1]
+    const room=plan.classrooms.find(r=>r[0]===id&&Math.abs(y-r[7])<1.5)
+    if(room)place=place.slice(0,5)+' · '+room[1]+' 层'
+   }else{
+    let best=42
+    place='上顿渡校区'
+    for(const [id,label,u,v] of all){
+     if(id==='ALL')continue
+     const d=Math.hypot(x-u,z-v)
+     if(d<best){place=label;best=d}
+    }
+    if(z>=296&&z<=336&&x>=75&&x<=130)place='南门'
+   }
+  }
+  const mode=seated||walking&&firstPerson?'第一人称':walking?'第三人称':tour?'巡游':'俯瞰'
+  if($('hudPlace').textContent!==place)$('hudPlace').textContent=place
+  if($('hudView').textContent!==mode)$('hudView').textContent=mode
+ }
  function chartDraw(full){
   const c=(full?map:radar).getContext('2d')
   c.save()
@@ -1062,6 +1120,61 @@ async function start(){
   }
   talk.hidden=false;sync302Buttons()
  }
+ const npcPrompt=$('npcPrompt'),screenPoint=new V()
+ const greetings={
+  gate:['欢迎回母校！按 E 确认入校。','小门开了，请从旁边进。','进门往前走，去看看以前的教室吧。'],
+  exitGate:['要出校吗？按 E 确认出校。','门往里开，请先退到台阶边，等门开好再走。','路上注意安全，欢迎再回来！'],
+  quiet:['嘘，旁边的同学刚睡着。','我再看两页就去吃饭。','学长学姐，欢迎常回来呀！'],
+  reading:['这篇课文，你们以前也背过吗？','我背到最后一句，又忘了开头。','趁还没打铃，我再试一次！'],
+  sport:['刚下课，一起去操场走走吗？','傍晚坐在看台上，风吹着特别舒服。','队友在等我呢，回头见！'],
+  school:['学长学姐好！回来看看母校呀？','你们以前下课也爱跑去小卖部吗？','快上课了，我先走啦！']
+ }
+ let nearby=null,lineIndex=0,expires=0
+ function endChat(){
+  encounter.active=nearby=null
+  npcPrompt.hidden=true
+ }
+ function speakOutside(){
+  if(!nearby)return
+  stepGoal=null
+  lineIndex=encounter.active?lineIndex+1:0
+  if(lineIndex===greetings[nearby.topic].length)return endChat()
+  if(lineIndex===1)nearby.openDoor?.()
+  encounter.active=nearby
+  expires=performance.now()+6500
+  updatePeople()
+ }
+ npcPrompt.onclick=speakOutside
+ function updatePeople(){
+  if(!walking||air||ride||landing||seated||$('ui').hidden||primary302||besideBoard()||!talk.hidden)return endChat()
+  if(encounter.active&&performance.now()>expires)return endChat()
+  nearby=null
+  let best=encounter.active?3.5:2.8,x,y,offset
+  const w=viewW(),h=viewH()
+  for(const person of encounter.people){
+   if(encounter.active&&person!==encounter.active)continue
+   if(person.inReach&&!person.inReach(focus))continue
+   if(person.room&&!person.room.containsPoint(focus))continue
+   const d=focus.distanceTo(person.position)
+   if(d>=best||Math.abs(person.position.y-focus.y)>1.25)continue
+   screenPoint.copy(person.position);screenPoint.y+=person.height??1.58
+   screenPoint.project(camera)
+   if(Math.abs(screenPoint.z)>1||Math.abs(screenPoint.x)>1||Math.abs(screenPoint.y)>1)continue
+   best=d;nearby=person
+   x=(1+screenPoint.x)*w/2;y=(1-screenPoint.y)*h/2
+   offset=clamp(.12*h*camera.projectionMatrix.elements[5]/camera.position.distanceTo(person.position),16,w*.17)
+  }
+  if(!nearby)return endChat()
+  const text=encounter.active?greetings[nearby.topic][lineIndex]:'和'+nearby.name+'对话'
+  if(npcPrompt.lastChild.textContent!==text)npcPrompt.lastChild.textContent=text
+  npcPrompt.hidden=false
+  npcPrompt.classList.toggle('speaking',!!encounter.active)
+  const width=npcPrompt.offsetWidth,height=npcPrompt.offsetHeight
+  // Prefer the side away from the player. Lift the bubble if neither side fits.
+  const left=x< w/2,above=(left?x:w-x)<offset+width+10
+  npcPrompt.style.left=clamp(above?x-width/2:left?x-offset-width:x+offset,8,w-width-8)+'px'
+  npcPrompt.style.top=clamp(above?y-offset-height:y-height*.65,8,h-height-8)+'px'
+ }
  function stand302(){
   focus.copy(seated.pos);yaw=seated.yaw;tilt=seated.tilt;heading=seated.heading
   seated=null;rm302.st.seated=false;player.root.visible=true
@@ -1170,8 +1283,8 @@ async function start(){
  $('home').onclick=()=>{stop();$('atlas').close();visit('ALL')}
  $('tour').onclick=()=>{if(tour){stop();return}paused=false;tour=true;travel=0;visit('GATE');toast('自动巡游中 · 拖动退出')}
  const seasons=$('seasonMenu'),seasonButton=$('seasons')
- let season='spring',uniform='auto'
- const defaults={spring:'summer',summer:'summer',autumn:'autumn',winter:'winter'}
+ let season='spring',uniform='winter'
+ const defaults={spring:'autumn',summer:'summer',autumn:'autumn',winter:'winter'}
  const snowSlider=$('snowIntensity'),snowPresets=seasons.querySelectorAll('[data-snow]')
  try{snowSlider.value=localStorage.getItem('campus.snowIntensity')??'50'}catch{}
  function applySnow(){
@@ -1193,7 +1306,10 @@ async function start(){
    lastSeason=season
   }
   const choice=uniform==='auto'?defaults[season]:uniform
-  if(lastUniform!==choice)wardrobe.forEach(change=>change(choice))
+  if(lastUniform!==choice){
+   wardrobe.forEach(change=>change(choice))
+   for(const img of picker.querySelectorAll('img[data-winter]'))img.src=img.dataset[choice]
+  }
   lastUniform=choice
   for(const b of seasons.querySelectorAll('[data-season],[data-uniform]')){
    b.setAttribute('aria-pressed',String(b.dataset.season===season||b.dataset.uniform===uniform))
@@ -1233,7 +1349,7 @@ async function start(){
  $('tags').onclick=()=>{labels=!labels;$('tags').classList.toggle('active',labels);toast(labels?'显示地标':'隐藏地标')}
  $('photo').onclick=()=>{
   if(renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
-  draw(clock,walking,.016,walking?focus:null);const link=document.createElement('a');link.href=canvas.toDataURL();link.download='临川一中-'+byId[current][1]+'.png';link.click()
+  draw(clock,walking,.016,walking?(landing||focus):null,ride);const link=document.createElement('a');link.href=canvas.toDataURL();link.download='临川一中-'+byId[current][1]+'.png';link.click()
  }
  function syncOrientUI(){
   const on=forceLand||(isCoarse()&&innerWidth>innerHeight)
@@ -1320,12 +1436,14 @@ async function start(){
    return
   }
   if(walking){
+   if(e.code==='Escape'&&encounter.active){endChat();return}
    if(e.code==='Escape')unlock()
    if(e.code==='Escape'&&!talk.hidden){closeTalk();return}
    if(seated&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)stand302();return}
    if(digit>=0){if(!e.repeat)switchRole(digit);return}
    if(e.code==='KeyE'&&besideBoard()&&!e.repeat){e.preventDefault();$('boardPrompt').click();return}
    if(e.code==='KeyE'&&!air&&primary302&&!e.repeat){e.preventDefault();interact302(primary302);return}
+   if(e.code==='KeyE'&&!air&&nearby){e.preventDefault();if(!e.repeat)speakOutside();return}
    const id={KeyV:'viewMode',KeyC:'front',KeyX:'ride',KeyL:'laugh',Space:role===2?'soar':'jump'}[e.code]
    if(id){e.preventDefault();if(!e.repeat)$(id).click();return}
   }
@@ -1348,10 +1466,13 @@ async function start(){
   update(dt,t)
   $('boardPrompt').hidden=!besideBoard()
   update302UI()
-  if(pendingYaw||pendingTilt||t-prevDraw>42||!prevDraw){
+  updatePeople()
+  if(t-prevDraw>50||!prevDraw){
+   updateTimeCard()
    const key=[current,walking,labels,!!transition,viewW(),viewH(),isSimLand(),$('ui').hidden].join('|')
    if(key!==markerKey||!lastView.equals(camera.matrixWorld)){
-    tag();chartDraw(false);markerKey=key;lastView.copy(camera.matrixWorld)
+    if(!walking||key!==markerKey)tag()
+    chartDraw(false);markerKey=key;lastView.copy(camera.matrixWorld)
    }
    prevDraw=t
   }

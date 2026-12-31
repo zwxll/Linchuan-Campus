@@ -518,7 +518,14 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
       '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.74,.79,.78),.90*smoothstep(65.,320.,cameraPosition.y)*(1.-uNight));')
   }
   commit(slabs, boxGeo, slabMat, true)
-  commit(solids, boxGeo, plainMat, false)
+  // Isolate facade trim by block so off-screen streets can be culled.
+  const blocks = new Map()
+  for (const item of solids) {
+    const key = Math.floor(item.x / 130) + ',' + Math.floor(item.z / 130)
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key).push(item)
+  }
+  for (const items of blocks.values()) commit(items, boxGeo, plainMat, false)
   commit(hipped, hipGeo, plainMat, false)
   commit(shops, boxGeo, shopMat, false)
 

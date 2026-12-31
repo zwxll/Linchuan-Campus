@@ -11,7 +11,7 @@ float patchNoise(vec2 p){
  return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
 }`
 const grass=`
- vec2 p=groundPos.xz;
+ vec2 p=groundPos.xz+groundPos.y*vec2(.71,.93);
  float dry=smoothstep(.24,.77,.47*patchNoise(p*.18)+.32*patchNoise(p*.86)+.21*patchNoise(p*4.7));
  float blades=texture2D(detailMap,p*.49).r+texture2D(detailMap,mat2(.51,-.73,.73,.51)*p).r;
  diffuseColor.rgb*=mix(vec3(.56,.79,.71),vec3(1.32,1.12,1.13),dry)*(.20+.76*blades)*(.76+.48*patchNoise(p*12.));

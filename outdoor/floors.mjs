@@ -36,6 +36,8 @@ export function modelGround({mats,batches}){
  }
  const nearby=index(faces,({x,z,u,v,q,r})=>[Math.min(x,u,q),Math.max(x,u,q),Math.min(z,v,r),Math.max(z,v,r)])
  return (x,z,h)=>{
+  // The flag dais has an extra stone tread around the central plinth.
+  if(h===.48&&(x-105)**2+(z-65)**2<=2.92**2)h=.62
   const limit=h<.72 ? .72 : h+.15
   for(const f of nearby(x,z)){
    if(f.y<=h||f.y>limit)continue
@@ -46,6 +48,49 @@ export function modelGround({mats,batches}){
  }
 }
 
+// Administrative entrance: x limits, z limits, top heights at the two x edges.
+// Test the upper treads first where the stone courses overlap.
+export const adminPorch=[
+ [37.88,49.72,288.5,292.2,.7,.7],
+ [37.88,50.1,288.5,292.6,.545,.545],
+ [37.88,50.48,288.5,293,.39,.39],
+ [37.88,50.86,288.5,293.4,.235,.235],
+ [31.5,33.1,288.8,292.2,.39,.39],
+ [33.1,36.5,290.5,292.2,.39,.08],
+ [33.1,37.88,288.8,290.5,.39,.7]
+]
+
+// Last flag selects a slope along z instead of x.
+export const westPorch=[
+ [54.6,65.5,250.65,252.2,.311,.5,true],
+ [57,65.5,252.2,252.6,.5,.5],
+ [57,65.5,252.6,253,.395,.395],
+ [57,65.5,253,253.4,.29,.29],
+ [57,65.5,253.4,253.8,.185,.185],
+ [54.6,57,252.2,256.8,.5,.08,true]
+]
+export const internationalPorch=[
+ [154,162,206.5,209.2,.6,.6],
+ [154,162,209.2,209.6,.465,.465],
+ [154,162,209.6,210,.33,.33],
+ [154,162,210,210.4,.195,.195],
+ [146,147.6,207.3,210.5,.33,.33],
+ [147.6,151.4,208.9,210.5,.33,.09],
+ [151.4,153,208.9,211.1,.09,.09],
+ [147.6,154,207.3,208.9,.33,.6]
+]
+
+// Local bridge axis follows the two existing stair heads at (-66,-50.1) and (-64,-32.7).
+export const bridgeAngle=Math.atan2(2,17.4)
+const sin=Math.sin(bridgeAngle),cos=Math.cos(bridgeAngle)
+export function bridgeHeight(z){
+ const d=Math.abs(z)
+ if(d<=2.6)return .88
+ if(d<=3.02)return .72
+ const end=z<0?8.66:8.86
+ return d<=end?.56:d<=end+.44?.49:d<=end+.86?.33:.17
+}
+
 export function walkFloors(grid,decks,ground,roofAt){
  const nearby=index(decks||[],d=>[d.x0,d.x1,d.z0,d.z1])
  function base(x,z){
@@ -53,7 +98,30 @@ export function walkFloors(grid,decks,ground,roofAt){
      (x>=221.5&&x<=234.5&&z>=230&&z<296)||(x>=181&&x<=189&&z>=285&&z<296)||
      (x>=145&&x<=198&&z>=213.5&&z<222.5)||
      (x>184&&x<200.5&&z>266&&z<276.5))return 0
+  if(x>=54.6&&x<=65.5&&z>=250.65&&z<=256.8||x>=145.75&&x<=162&&z>=206.5&&z<=211.1){
+   if(x>=153&&x<154&&z>=208.9&&z<=210.4||z>=206.5&&z<207.3&&[154.3,158,161.7].some(u=>Math.abs(x-u)<.32))return null
+   for(const [a,b,c,d,h,k,alongZ] of x<66?westPorch:internationalPorch){
+    if(x>=a&&x<=b&&z>=c&&z<=d)return h+(k-h)*(alongZ?(z-c)/(d-c):(x-a)/(b-a))
+   }
+   if(x<58.5&&z>=252.25||x>=145.75&&z>=207.3)return 0
+  }
+  if(Math.abs(x+65)<3.5&&Math.abs(z+41.5)<10.5){
+   const u=Math.abs((x+65)*cos-(z+41.5)*sin),v=(x+65)*sin+(z+41.5)*cos
+   const width=Math.max(1.22,Math.min(2.82,1.22+(2.6-Math.abs(v))*1.6/1.15))
+   if(Math.abs(v)<=(v<0?9.94:10.14)&&u<width-.28)return bridgeHeight(v)
+   if(Math.abs(v)<(v<0?8.66:8.86)&&u<width+.3)return null
+  }
   const u=Math.round((x+280)*2),v=Math.round((z+300)*2)
+  // The old fixed grille occupied two cells. The moving leaf now handles collision.
+  if(x>=77.25&&x<78.25&&z>=307.75&&z<308.25)return 0
+  if(x>=31.5&&x<=51&&z>=288.75&&z<=293.75){
+   // Allow passage beside the left portal column at x=39.
+   if(z<291.25&&((x>=38.65&&x<40.25)||(x>=46.75&&x<48.75)))return null
+   for(const [a,b,c,d,h,k] of adminPorch){
+    if(x>=a&&x<=b&&z>=c&&z<=d)return h+(k-h)*(x-a)/(b-a)
+   }
+   return 0
+  }
   const q=u<0||v<0||u>=1120||v>=1360?255:grid[v*1120+u]
   return q===255?null:q/20
  }
@@ -68,6 +136,8 @@ export function walkFloors(grid,decks,ground,roofAt){
     (x>=144&&x<=200.5&&z>=268&&z<=285)||(x>=195.5&&x<=222&&z>=230&&z<=296)))return ground(x,z,0)
   if(curY>=3.28&&curY<4&&((x>184&&x<200.5&&z>266&&z<276.5)||(x>=143.5&&x<155&&z>277&&z<=285.5)))return null
   const g=base(x,z)
+  // Supersede the exported short ramp and its stair decks only at ground level.
+  if(curY<.72&&x>=54.6&&x<=65.5&&z>=250.65&&z<=256.8)return ground(x,z,g)
   let best=null
   for(const d of nearby(x,z)){
    if(x<d.x0||x>d.x1||z<d.z0||z>d.z1)continue
