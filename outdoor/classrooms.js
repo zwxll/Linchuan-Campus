@@ -1,3 +1,4 @@
+import {classroomWalls,corridorClearance,touchesWall,wallCameraLimit} from './classroom-walls.js'
 import {studentHead,uniforms} from './avatar.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lesson} from './lesson.js'
@@ -1217,7 +1218,8 @@ export function buildClassrooms(scene,rooms,wardrobe=[]){
     }
    }
    // The corridor deck overlaps the wall. Only the two door reveals are passable.
-   roomColliders.push({x0,x1,zN,baseY,wallZ,doorBackX,doorFrontX,floorBounds:fl.bounds,
+   const room={x0,x1,zN,baseY,wallZ,doorBackX,doorFrontX}
+   roomColliders.push({...room,walls:classroomWalls(room,slope),floorBounds:fl.bounds,
     bounds,
     boxes:rcBoxes,
    })
@@ -1309,7 +1311,7 @@ export function buildClassrooms(scene,rooms,wardrobe=[]){
    for(const rc of roomColliders){
     if(x<rc.x0||x>rc.x1||!inStorey(rc,y))continue
     const distance=z-rc.wallZ(x)
-    if(distance*dz>=0||Math.abs(distance+dz)>.98)continue
+    if(distance*dz>=0||Math.abs(distance+dz)>(distance>0?corridorClearance+.5:.98))continue
     const gap=doorGap(rc,x)
     if(gap<=.02||gap>.59)continue
     const door=x<(rc.x0+rc.x1)/2?rc.doorBackX:rc.doorFrontX
@@ -1324,18 +1326,17 @@ export function buildClassrooms(scene,rooms,wardrobe=[]){
    for(const rc of roomColliders){
     if(origin.x+length<rc.x0||origin.x-length>rc.x1||
        origin.y+length<rc.baseY||origin.y-length>rc.baseY+3.4)continue
+    length=wallCameraLimit(rc.walls,origin,dir,length)
+    if(Math.abs(rate)<1e-6)continue
     const depth=origin.z-rc.wallZ(origin.x)
-    if(Math.abs(depth)>length+4&&Math.abs(origin.z-rc.zN)>length)continue
-    for(let i=0;i<3;i++){
-     const north=i===0,facade=i===1,parapet=i===2
-     const speed=north?dir.z:rate
-     if(Math.abs(speed)<1e-6)continue
-     const t=(north?rc.zN-origin.z:facade?-depth:2.745-depth)/speed
+    // Closed interactive doors and the upper balcony railing move the camera inward.
+    for(const at of [0,2.745]){
+     if(at&& (rc.baseY<1||rate<0))continue
+     const t=(at-depth)/rate
      if(t<0||t>length+.3)continue
      const x=origin.x+t*dir.x,h=origin.y+t*dir.y-rc.baseY
      if(x<rc.x0||x>rc.x1||h<0||h>3.4)continue
-     if(facade&&doorGap(rc,x)<.5&&h<2.25&&!rm302Ctx?.doorBlocked(x,rc.baseY,rc.wallZ(x)))continue
-     if(parapet&&(rc.baseY<1||speed<0))continue
+     if(!at&&!rm302Ctx?.doorBlocked(x,rc.baseY,rc.wallZ(x)))continue
      length=Math.min(length,Math.max(0,t-.3))
     }
    }
@@ -1346,12 +1347,7 @@ export function buildClassrooms(scene,rooms,wardrobe=[]){
    probe.min.set(x-.24,y+.25,z-.24)
    probe.max.set(x+.24,y+1.05,z+.24)
    for(const rc of roomColliders){
-    if(x>=rc.x0&&x<=rc.x1&&inStorey(rc,y)){
-     const depth=z-rc.wallZ(x)
-     if(Math.abs(depth)<.54&&doorGap(rc,x)>.31)return true
-     if(Math.abs(z-rc.zN)<.35)return true
-     if(z>=rc.zN&&depth<=0&&Math.min(x-rc.x0,rc.x1-x)<.4)return true
-    }
+    if(touchesWall(rc.walls,x,y,z))return true
     if(!rc.bounds.intersectsBox(probe))continue
     if(rc.boxes.some(b=>b.intersectsBox(probe)))return true
    }
