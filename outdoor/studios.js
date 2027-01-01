@@ -50,8 +50,8 @@ export function openStudios({batches,mats},decks){
  }
 }
 
-export function buildStudios(scene,boxes){
- return studios.map(({name,y,door})=>studio(scene,name,65.35,y,door-9.3,boxes))
+export function buildStudios(scene,boxes,cameraBoxes){
+ return studios.map(({name,y,door})=>studio(scene,name,65.35,y,door-9.3,boxes,cameraBoxes))
 }
 
 function makerWall(){
@@ -89,7 +89,7 @@ function makerWall(){
  return sign
 }
 
-function studio(scene,name,x0,y0,z0,boxes){
+function studio(scene,name,x0,y0,z0,boxes,cameraBoxes){
  const reading=name==='阅览室',group=new T.Group(),parts=[],lights=[]
  group.position.set(x0,y0,z0)
  const white=0xf8f5ee,wood=0xd9af79,steel=0x383a40,grey=0x545965,navy=0x253d7e
@@ -101,7 +101,14 @@ function studio(scene,name,x0,y0,z0,boxes){
  }
  function box(x,y,z,w,h,d,c,r=0,lit=false){
   const g=r?new RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d)
-  add(g.translate(x,y,z),c,lit)
+  g.translate(x,y,z)
+  // Keep walls, columns and overhead fixtures separate for the chase camera
+  // before the reading room is merged into a single furniture mesh.
+  if(reading&&(h>=2||y>2&&h>=.05)){
+   g.computeBoundingBox()
+   cameraBoxes.push(g.boundingBox.clone().translate(group.position).expandByScalar(.09))
+  }
+  add(g,c,lit)
  }
  function block(x,z,w,d){
   boxes.push(new T.Box3(new T.Vector3(x0+x-w/2,y0,z0+z-d/2),new T.Vector3(x0+x+w/2,y0+1.3,z0+z+d/2)))

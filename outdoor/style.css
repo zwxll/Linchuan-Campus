@@ -234,7 +234,7 @@ h2{margin:0 0 18px}
 #npcPrompt.speaking kbd{display:none}
 #boardPrompt{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);background:#124d43;color:white;border:1px solid #fff9;box-shadow:0 4px 16px #14343155;border-radius:22px;padding:0 18px}
 #npcPrompt kbd,#boardPrompt kbd{background:#ffefc2;color:#153f38;font-weight:bold}
-#npcPrompt[hidden],#boardPrompt[hidden],#alumni [hidden]{display:none}
+#hoopPrompt[hidden],#npcPrompt[hidden],#boardPrompt[hidden],#alumni [hidden]{display:none}
 #alumni{width:548px;max-height:92dvh;padding:30px;-webkit-user-select:text;user-select:text;background:#fffdf5;border-top:5px solid #a23c32}
 #alumni h2{font:700 27px/1.3 STKaiti,KaiTi,serif;margin:12px 0 20px}
 #alumni small{display:block;color:#596f67;line-height:1.6}
@@ -395,7 +395,7 @@ h2{margin:0 0 18px}
 @media not all and (pointer:coarse){
  #rotate{display:none}
 }
-body.sim-landscape #world,body.sim-landscape #ui,body.sim-landscape #load{
+body.sim-landscape #world,body.sim-landscape #ui,body.sim-landscape #tennis,body.sim-landscape #pingpong,body.sim-landscape #football,body.sim-landscape #basketball,body.sim-landscape #load{
  position:fixed;top:0;left:0;right:auto;bottom:auto;
  width:var(--sim-w,100vh);height:var(--sim-h,100vw);
  transform-origin:0 0;transform:translateX(var(--sim-h,100vw)) rotate(90deg);
@@ -520,6 +520,75 @@ body.sim-landscape :is(#seasonMenu,#scheduleMenu){max-height:calc(var(--sim-h,10
 #lessonTalk button{background:#e3eee7;color:#16483f;min-height:34px;border-radius:10px}
 #lessonTalk button:last-child{background:transparent}
 #lessonTalk[hidden]{display:none}
+#hoopPrompt{position:fixed;z-index:4;left:50%;bottom:max(100px,15vh);transform:translateX(-50%);padding:10px 16px;border-radius:18px;background:#fffbef;color:#163f36;box-shadow:0 3px 14px #102a3055;font-weight:700}
+#tennis,#pingpong,#football,#basketball{position:fixed;inset:0;z-index:12;pointer-events:none;color:#153e37}
+#tennis:not([hidden])~#ui,#pingpong:not([hidden])~#ui,#football:not([hidden])~#ui,#basketball:not([hidden])~#ui{visibility:hidden}
+.kick-row{display:grid;grid-template-columns:42px 1fr 42px;gap:5px}
+#kickScore{font-variant-numeric:tabular-nums;white-space:nowrap}
+#football .basketball-top{gap:7px;flex-wrap:wrap}
+#football .basketball-top button{height:32px;padding:0 8px;border-radius:8px}
+#football #changePlay{background:#fffdf0ca;color:#164d3c}
+#football.dribbling:not([hidden])~#ui #stick{visibility:visible}
+@media(pointer:coarse){
+ #football.dribbling:not([hidden])~#ui #stick{display:grid;bottom:18px;left:16px}
+}
+@media(pointer:coarse) and (max-width:420px){
+ #football.dribbling:not([hidden])~#ui #stick{bottom:156px}
+}
+#football progress{width:100%;height:10px;accent-color:#198263}
+:is(#rallyResult,#tennisResult){position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);padding:16px 30px;border-radius:16px;text-align:center;color:#fffef5;background:#123e35ed;box-shadow:0 8px 24px #102a3033;white-space:nowrap}
+:is(#rallyResult,#tennisResult).lost{background:#743321ed}
+:is(#rallyResult,#tennisResult) b{display:block;font-size:24px;margin-bottom:5px}
+:is(#rallyResult,#tennisResult) span{font-size:14px;font-variant-numeric:tabular-nums}
+:is(#pingpong,#tennis) :is(#rallyHit,#tennisHit):disabled{opacity:.62}
+:is(#pingpong,#tennis) strong{white-space:pre;font-size:15px;font-variant-numeric:tabular-nums}
+:is(#pingpong,#tennis) .basketball-controls{width:min(266px,calc(100vw - 24px));background:#fffef3dc}
+:is(#pingpong,#tennis) output{font-weight:600}
+:is(#pingpong,#tennis) button{padding:0 9px;height:34px;border-radius:8px}
+:is(#pingpong,#tennis) :is(#rallyHit,#tennisHit){background:#b94c16}
+:is(#pingpong,#tennis) button,#football button{background:#164d3ce6;color:#fffef4;touch-action:none}
+@media(max-height:540px) and (orientation:landscape){
+ #tennis .basketball-controls{width:202px;bottom:5px;right:6px;padding:4px 6px;gap:3px}
+ #tennis .basketball-controls small{display:none}
+ #tennis .basketball-top{top:5px;left:6px;padding:3px 5px}
+}
+#footballModes{width:320px;padding:18px}
+#footballModes[open]~div{display:none}
+#footballModes header{display:flex;align-items:center;justify-content:space-between}
+#footballModes h3{margin:0;font-size:17px}
+#footballModes #cancelFootball{background:transparent;color:#164d3c;font-size:22px;width:32px;height:32px}
+#footballModes>button{margin-top:12px;width:100%;height:72px;justify-content:flex-start;gap:14px;padding:0 16px;text-align:left;font-weight:bold}
+#footballModes>button:hover{background:#136452}
+#footballModes small{display:block;font-weight:400;margin-top:4px;color:#def2e7}
+#football button:disabled{opacity:.62}
+#football output{font-weight:600}
+#football .kick-row button{padding:0 5px}
+#rimScore{position:absolute;pointer-events:none;font:bold italic clamp(26px,3.4vw,42px)/1 Arial,sans-serif;color:#fffdf0;text-shadow:0 2px 3px #10352d,0 0 9px #10352dcc;-webkit-text-stroke:1px #173d34;animation:rimRise 1.45s ease-out both}
+#rimScore.three{color:#ffdb68}
+@keyframes rimRise{
+ 0%{opacity:0;transform:translate(-50%,-35%) scale(.65)}
+ 14%{opacity:1;transform:translate(-50%,-65%) scale(1.15)}
+ 32%,68%{opacity:1;transform:translate(-50%,-90%)}
+ 100%{opacity:0;transform:translate(-50%,-155%)}
+}
+.basketball-top,.basketball-controls{position:absolute;background:#fffdf3ad;box-shadow:0 2px 8px #102a301a;border-radius:12px;padding:7px 10px;pointer-events:auto;font-size:12px}
+.basketball-top{top:12px;left:12px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px)}
+.basketball-top h2{margin:0;font-size:14px}
+.basketball-controls{bottom:12px;right:12px;width:min(284px,calc(100vw - 24px));display:grid;gap:6px;text-align:center}
+#basketball button{padding:5px 9px;font-size:12px;border-radius:8px;background:#164d3cd9;color:#fffef4;touch-action:none}
+#basketball button:disabled{opacity:.6}
+#basketball:not([hidden])~#ui #stick{visibility:visible}
+@media(pointer:coarse){
+ #basketball:not([hidden])~#ui #stick{display:grid;bottom:18px;left:16px}
+}
+@media(pointer:coarse) and (max-width:420px){
+ #basketball:not([hidden])~#ui #stick{bottom:155px}
+}
+.shot-meter{position:relative;display:flex}
+.shot-meter::after{content:"";position:absolute;top:-2px;bottom:-2px;width:3px;left:var(--target);background:#134c40;box-shadow:0 0 0 1px #fff;border-radius:3px}
+#basketball progress{width:100%;accent-color:#cf6d2d;height:9px}
+@media(pointer:coarse){#basketball button{min-height:36px}}
+@media(max-height:480px){.basketball-controls{width:min(240px,46vw);bottom:8px;right:8px}}
 @media(max-width:740px){#ui #roomBar:not([hidden]){display:grid;grid-template-columns:repeat(6,1fr);width:auto}}
 
 /* Campus time and location */

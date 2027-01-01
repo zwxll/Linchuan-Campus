@@ -848,7 +848,7 @@ function student(root,girl,view,style=0,wardrobe){
   oval(shoe,0xd1dce6,0,-.048,-.038,.079,.026,.146)
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,.008,.052,.056,.030,.044),'shoeAcc')
   tag(oval(shoe,girl?0xe27d6e:0x3f7894,0,-.006,-.098,.052,.024,.040),'shoeAcc')
-  return (phase,amount,ride,run=0,first,step,jump)=>{
+  return (phase,amount,ride,run=0,first,step,jump,shot)=>{
    const swing=Math.sin(phase)*s*amount,rest=(ride||first||step||jump?.y>0)?0:1-amount
    const hip=new V(s*.09*tw+torso.position.x,torso.position.y-.034,torso.position.z)
    shoe.rotation.x=0
@@ -876,6 +876,15 @@ function student(root,girl,view,style=0,wardrobe){
     shoe.rotation.x=pitch
     const sole=Math.abs(Math.sin(pitch))*(pitch<0?.14:.08)
     foot.set(s*(.114-.027*amount-.033*run)*tw,.08+sole+lift*(.09+.16*run+.09*run*Math.cos(pi*recovery)),-reach*amount)
+    if(shot?.paddle){
+     foot.x+=s*.055+reach*amount*.4
+     foot.z*=.08;shoe.rotation.x=0
+    }
+    if(shot?.dribble){
+     foot.x+=shot.side*.5*reach*amount
+     foot.z*=shot.forward
+     shoe.rotation.x*=shot.forward
+    }
     foot.z+=.12*run*lift+s*.027*rest
    }
    const airB=jump&&!ride?T.MathUtils.clamp((jump.y||0)/.16,0,1):0
@@ -891,6 +900,11 @@ function student(root,girl,view,style=0,wardrobe){
     foot.z=T.MathUtils.lerp(foot.z,tuckZ,airB)
     shoe.rotation.x=T.MathUtils.lerp(shoe.rotation.x,-.34,airB)
    }
+   if(jump?.kick!==undefined){
+    const a=s>0?jump.kick:0
+    foot.set(s*.12,.08+.79*(1-Math.cos(a)),-.79*Math.sin(a))
+    shoe.rotation.x=a*.72
+   }
    // Two equal leg segments solve towards the ankle, knee bends forward.
    const delta=foot.clone().sub(hip),d=Math.min(.82,delta.length())
    // Relax the knees when standing instead of keeping a crouched cycling pose.
@@ -899,7 +913,23 @@ function student(root,girl,view,style=0,wardrobe){
    thigh(hip,knee);shin(knee,foot)
    const wrist=hand.position,elbow=new V()
    curl(ride?1:airB>.2?.35:.16+.46*run)
-   if(ride){
+   if(shot?.paddle){
+    if(s>0)wrist.copy(shot.paddle)
+    else wrist.set(-.31,1.05,-.29)
+    wrist.y-=torso.position.y;wrist.x/=torso.scale.x
+    elbow.lerpVectors(shoulder,wrist,.5);elbow.x+=s*.105;elbow.y-=.1;elbow.z+=.09
+    hand.rotation.set(1.4,0,1.45*s);curl(.9)
+   }else if(shot?.dribble&&s>0){
+    wrist.set(.41/torso.scale.x,Math.max(.84,shot.ball.y+.14)-torso.position.y,-.25)
+    elbow.lerpVectors(shoulder,wrist,.48);elbow.x+=.06;elbow.z+=.17
+    hand.rotation.set(1.36,0,1.5)
+   }else if(shot&&!shot.dribble){
+    wrist.copy(shot.ball);wrist.y-=torso.position.y+.044;wrist.z+=.045;wrist.x=(wrist.x+s*.115)/torso.scale.x
+    const dy=wrist.y-shoulder.y,dz=wrist.z-shoulder.z,d=Math.hypot(dy,dz)
+    const bend=Math.sqrt(Math.max(0,.29**2-d*d/4))
+    elbow.lerpVectors(shoulder,wrist,.5).addScaledVector(new V(.28*s,dz/d,-dy/d).normalize(),bend)
+    hand.rotation.set(2.45,-s*.45,0)
+   }else if(ride){
     wrist.set(s*.231,1.037,.04).applyQuaternion(bike.fork.quaternion).add(bike.fork.position)
     wrist.sub(torso.position).applyAxisAngle(new V(1,0,0),-torso.rotation.x)
     wrist.x/=torso.scale.x
@@ -914,6 +944,7 @@ function student(root,girl,view,style=0,wardrobe){
      arm=T.MathUtils.lerp(arm,-.28+.44*airDir,airB)-.22*rec
      bend=T.MathUtils.lerp(bend,.58+.14*Math.max(0,airDir),airB)+.28*rec
     }
+    if(jump?.kick!==undefined)arm-=s*jump.kick*.55
     const flare=s*(.071+.024*run+.14*airB+.04*rec)
     elbow.set(shoulder.x+flare,shoulder.y-.295*Math.cos(arm),-.295*Math.sin(arm))
     wrist.set(elbow.x-s*(.008+.055*run)+s*.06*airB,elbow.y-.272*Math.cos(arm+bend),elbow.z-.272*Math.sin(arm+bend))
@@ -925,7 +956,7 @@ function student(root,girl,view,style=0,wardrobe){
    upper(shoulder,elbow);sleeve(elbow,cuffPt);cuff.position.copy(cuffPt)
   }
  })
- return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null)=>{
+ return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null,shot)=>{
   bike.fork.rotation.y=steer
   head.visible=!first
   bike.frame.visible=ride
@@ -970,7 +1001,8 @@ function student(root,girl,view,style=0,wardrobe){
   bag.pack.position.y=.24+(.012+.018*run)*amount*Math.sin(phase*2)-airDir*.026*airB+.015*rec
   bag.pack.rotation.x=ride?-.04:-(.035+.05*run)*amount*Math.cos(phase*2)-airDir*.08*airB
   if(bag.charm)bag.charm.rotation.z=(.18+.18*run)*amount*Math.sin(phase-.4)+.06*Math.sin(t*3)+airB*.22*Math.sin(t*9)
-  sides.forEach(f=>f(phase,amount,ride,run,first,step,jump))
+  if(shot){torso.rotation.set(0,0,0);head.rotation.set(shot.paddle?-.18:.22,0,0)}
+  sides.forEach(f=>f(phase,amount,ride,run,first,step,jump,shot))
  }
 }
 
@@ -1141,10 +1173,11 @@ function baby(root,girl,view){
   oval(foot,paw,0,-.010,-.032,.074,.032,.112)
   oval(foot,paw,0,.008,.004,.044,.036,.054)
   for(let i=-1;i<=1;i++)oval(foot,paw,.046*i,-.018,-.108+.015*i*i,.028,.020,.072)
-  return (t,phase,amount,flight,ha,pulse,run=0,step)=>{
+  return (t,phase,amount,flight,ha,pulse,run=0,step,shot,kick)=>{
    eye.scale.y=1-.93*Math.pow(Math.max(0,Math.cos(1.78*t)),180)
    const swing=s*Math.sin(phase)*amount,lift=Math.max(0,s*Math.cos(phase))*amount
    leg.rotation.x=(.58+.16*run)*swing
+   if(kick!==undefined&&s>0)leg.rotation.x=kick
    leg.rotation.z=0
    leg.position.y=.43+(body.position.y-.39)+(.042+.028*run)*lift-.14*(1-Math.cos(leg.rotation.x))
    foot.rotation.x=-(.74+.14*run)*leg.rotation.x-(.20+.08*run)*lift
@@ -1196,10 +1229,20 @@ function baby(root,girl,view){
     wrist.lerp(new V(s*(.37-.04*trail*trail-.02*run),.165+.15*run+(.14+.04*run)*trail*trail-.03*trail,(.33+.11*run)*trail-.045-.05*run),amount)
     hand.rotation.set(-(.88+.25*run)*trail*amount,-s*.28,s*amount*(1.15+.14*lead),'XYZ')
    }
+   if(shot?.paddle&&s>0){
+    wrist.copy(shot.paddle);wrist.y-=body.position.y
+    elbow.set(.32,.4,-.14);hand.rotation.set(0,0,1.35)
+   }else if(shot?.dribble&&s>0){
+    wrist.set(.41,Math.max(.60,shot.ball.y+.14)-body.position.y,-.28)
+    elbow.set(.32,.42,-.1);hand.rotation.set(0,0,1.35)
+   }else if(shot&&!shot.dribble&&!shot.paddle){
+    wrist.copy(shot.ball);wrist.x+=s*.13;wrist.y-=body.position.y+.04;wrist.z+=.04
+    elbow.set(s*.26,.38+.55*(wrist.y-.38),-.21);hand.rotation.set(0,-s*.28,0)
+   }
    arm(elbow,wrist)
   }
  })
- return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step)=>{
+ return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump,shot)=>{
   const ha=remaining>0,elapsed=3-remaining
   const strength=ha?T.MathUtils.smoothstep(elapsed,0,.32)*T.MathUtils.smoothstep(remaining,0,.32):0
   const pulse=elapsed*17+.62*Math.sin(elapsed*5),beat=Math.sin(pulse)
@@ -1232,7 +1275,7 @@ function baby(root,girl,view){
    pivot.rotation.z*=.35
    body.rotation.x-=step.lean
   }
-  sides.forEach(f=>f(t,phase,amount,flight,ha,pulse,run,step))
+  sides.forEach(f=>f(t,phase,amount,flight,ha,pulse,run,step,shot,jump?.kick))
  }
 }
 // Use the player rig for pedestrians and cyclists, with shared low-poly geometry.
@@ -1402,6 +1445,84 @@ function shadowMaterial(){
  return new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false})
 }
 
+// The keeper faces the spot (+Z). The hip is the pivot for the dive.
+export function tableOpponent(parent){
+ const root=add(parent),clothes=[],pose=student(root,true,null,1,clothes)
+ clothes.forEach(change=>change('summer'))
+ root.rotation.y=pi
+ const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1.3,1.1),shadowMaterial()))
+ shadow.rotation.x=-pi/2
+ let phase=0
+ return (x,y,z,paddle,step)=>{
+  root.position.set(x,y,z);phase+=step*5
+  pose(performance.now()*.001,phase,Math.min(1,step*28),false,null,0,0,false,0,0,null,null,{paddle})
+ }
+}
+
+export function defender(parent,jersey){
+ const root=add(parent),rig=add(root,undefined,0,.86,0)
+ const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1.18,.83),shadowMaterial()),0,.005,0)
+ shadow.rotation.x=-pi/2
+ profile(rig,jersey,[[0,.16],[.29,.18],[.48,.225],[.53,.105]],.65)
+ oval(rig,ink,0,0,0,.18,.13,.14)
+ oval(rig,skin,0,.55,0,.075,.09,.07)
+ const {head}=studentHead(false,0,null)
+ add(rig,head,0,.69,0);head.rotation.y=pi
+ const limbs=[]
+ for(const s of [-1,1]){
+  const leg=add(rig,undefined,s*.1),arm=add(rig,undefined,s*.19,.44)
+  bar(leg,ink,.098,[0,0,0],[s*.055,-.39,.1])
+  bar(leg,white,.066,[s*.055,-.39,.1],[s*.09,-.77,0])
+  oval(leg,black,s*.09,-.79,.055,.075,.063,.15)
+  bar(arm,jersey,.076,[0,0,0],[s*.105,-.27,-.045])
+  bar(arm,skin,.054,[s*.105,-.27,-.045],[s*.16,-.46,.13])
+  oval(arm,skin,s*.16,-.46,.13,.062)
+  limbs.push({s,leg,arm})
+ }
+ let stride=0
+ return {root,track(ball,distance){
+  stride+=distance*5
+  rig.rotation.y=Math.atan2(ball.x-root.position.x,ball.z-root.position.z)
+  const swing=distance?Math.sin(stride)*.48:0
+  rig.position.y=.86+.09*Math.abs(swing)
+  for(const {s,leg,arm} of limbs){
+   leg.rotation.x=s*swing;arm.rotation.x=-s*swing
+  }
+ }}
+}
+
+export function goalkeeper(parent){
+ const rig=add(parent),jersey=0xff7826
+ const shade=add(parent,new T.Mesh(new T.PlaneGeometry(1,1),shadowMaterial()))
+ shade.rotation.x=-pi/2
+ profile(rig,jersey,[[0,.155],[.28,.18],[.48,.226],[.53,.105]],.65)
+ oval(rig,ink,0,0,0,.185,.13,.145)
+ oval(rig,skin,0,.545,0,.077,.09,.074)
+ const {head}=studentHead(false,0,null)
+ add(rig,head,0,.69,0);head.rotation.y=pi
+ const arms=[]
+ for(const s of [-1,1]){
+  const hip=[s*.105,0,0],knee=[s*.22,-.39,.155],ankle=[s*.32,-.765,0]
+  bar(rig,ink,.099,hip,knee)
+  bar(rig,jersey,.068,knee,ankle)
+  oval(rig,ink,s*.22,-.39,.155,.084,.105,.08)
+  oval(rig,black,s*.32,-.793,.058,.075,.062,.151)
+  const arm=add(rig,undefined,s*.19,.435,0)
+  bar(arm,jersey,.075,[0,0,0],[s*.295,0,.035])
+  oval(arm,jersey,0,0,0,.084)
+  bar(arm,ink,.06,[s*.295,0,.035],[s*.537,0,.16])
+  oval(arm,white,s*.59,0,.17,.12,.085,.065)
+  arms.push(arm)
+ }
+ return {rig,pose(side,u){
+  rig.position.set(side*1.91*u,.86+.32*Math.sin(pi*u)-.26*u,-10.48)
+  shade.position.set(rig.position.x,.004,-10.48)
+  shade.scale.set(1.5+1.4*u,.95,1)
+  rig.rotation.z=-side*1.27*u
+  arms.forEach((a,i)=>a.rotation.z=(i?1:-1)*(-.83+2.18*u))
+ }}
+}
+
 export function makePlayer(scene,wardrobe){
  const root=add(scene),models=[student,student,baby].map((create,i)=>{
   const group=add(root)
@@ -1412,7 +1533,11 @@ export function makePlayer(scene,wardrobe){
  const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1,1),shadowMaterial()))
  shadow.rotation.x=-pi/2
  let phase=0,amount=0,stroke=0,run=0
- return {root,eye:(id,out)=>models[id].view.getWorldPosition(out),pose(dt,t,id,distance,ride,flight,remaining,sprint=false,first=false,tilt=0,steer=0,steps,jump=null){
+ return {root,scale:id=>models[id].group.scale.x,
+ shootPose(dt,id,shot,distance,jump){
+  this.pose(dt,performance.now()*.001,id,distance,false,null,0,distance>dt*3.5,false,0,0,null,jump,shot)
+ },
+ eye:(id,out)=>models[id].view.getWorldPosition(out),pose(dt,t,id,distance,ride,flight,remaining,sprint=false,first=false,tilt=0,steer=0,steps,jump=null,shot){
   if(flight)stroke+=dt*(4.35+1.45*flight.speed+1.8*Math.abs(flight.rise))
   else stroke=0
   const airJump=!!(jump&&jump.y>.001&&!ride)
@@ -1452,6 +1577,6 @@ export function makePlayer(scene,wardrobe){
    }
    step.lean=T.MathUtils.clamp(steps.rise*.55,-.06,.16)*amount
   }
-  models[id].pose(t,flight?stroke:phase,amount,ride,flight,remaining,run,first,lean,steer,step,jump)
+  models[id].pose(t,flight?stroke:phase,amount,ride,flight,remaining,run,first,lean,steer,step,jump,shot)
  }}
 }

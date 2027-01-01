@@ -534,11 +534,10 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
   const pushT = (x, z, h = 8.2) => {
     if (!inPoly(x, z)) bTrees.push({ x, z, h })
   }
+  const southTrees = [[99,384,7.2,3],[111,384,7.2,3]]
   for (let x = -230; x <= 250; x += 15) {
-    if (x < 60 || x > 148) pushT(x, 362, 7.8 + rnd() * 2.2) // 学成路 south curb
+    if (x < 18 || x > 194) southTrees.push([x,362,7.8+rnd()*2.2,0])
   }
-  for(const x of [65,80,94,117,132,146]) pushT(x,360,5.6)
-  for(const x of [99,111]) pushT(x,384,7.2)
   for (let z = -310; z <= 350; z += 16) {
     if (z < 12 || z > 62) pushT(250, z, 8.2 + rnd() * 2.0)  // 才都大道 west curb
     pushT(299, z, 8.2 + rnd() * 2.0)                        // 才都大道 east curb
@@ -599,7 +598,7 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
   }
 
   return {
-    setSeason,setSnow,
+    southTrees,setSeason,setSnow,
     setTheme(i) {
       uNight.value = i === 2 ? 1.0 : i === 1 ? 0.28 : 0.0
       street.emissiveIntensity = uNight.value * .78

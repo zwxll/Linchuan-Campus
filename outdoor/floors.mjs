@@ -115,6 +115,50 @@ export function bridgeHeight(z){
  return d<=end?.56:d<=end+.44?.49:d<=end+.86?.33:.17
 }
 
+// The half-metre walk mask rounds the seats and their clearance into solid
+// cells. Resolve just these fixtures at their rendered size. Zero denotes
+// the clear apron, null a solid obstacle, undefined the normal walk mask.
+export const parkBenches=[]
+for(const z of [110,150,190,230])parkBenches.push([93.2,z,Math.PI/2],[113.8,z,-Math.PI/2])
+for(const z of [-22,-55,-88])parkBenches.push([171.5,z,Math.PI/2])
+
+export function lowFixtures(trees){
+ const items=[]
+ function add(x,z,w,d,y,pad=.08,type='seat'){
+  items.push({x,z,w,d,y,pad,type})
+ }
+ for(let z=228;z<=278;z+=5)if(z!==253&&z!==263)add(-50,z,.22,.9,.52)
+ for(const [x,z] of [[3,277],[8,281]])add(x,z,.26,.925,.56,.34)
+ // These seats were stretched and relocated in the exported campus.
+ for(const [l,r] of [[17.61,19.81],[41.26,43.79],[62.99,65.33],[-18.4,-16.55]])
+  add((l+r)/2,l<0?258.4:258.75,(r-l)/2,.23,.52,l<0?0:.55)
+ for(const z of [11.6,-4.6])add(-44.73,z,.41,1.25,.54,.47,'curve')
+ for(const [x,z] of trees){
+  if(x===-47.2&&z>=230&&z<=276)add(x,z,.69,.69,.22,.26,'bracedPit')
+  if(Math.abs(x-81.07)<.01&&z>=97&&z<=250)add(x,z,.41,.78,.175,.34,'pit')
+ }
+ for(const [x,z,ry] of parkBenches)add(x,z,.24,.85,.5,0,ry>0?'west':'east')
+ const nearby=index(items,({x,z,w,d,pad})=>[x-w-pad,x+w+pad,z-d-pad,z+d+pad])
+ return (x,z)=>{
+  for(const item of nearby(x,z)){
+   const {w,d,y,pad,type}=item,dx=x-item.x,dz=z-item.z
+   const a=Math.abs(dx),b=Math.abs(dz)
+   if(a>w+pad||b>d+pad)continue
+   if(type==='curve'){
+    const t=Math.max(-1,Math.min(1,dz))
+    return Math.hypot(dx+.16*Math.sin(3*t),dz-t)<=.25?y:0
+   }
+   if(a>w||b>d)return 0
+   if(type==='pit'||type==='bracedPit'){
+    if(Math.hypot(dx,dz)<.36||type==='bracedPit'&&a>.35&&b<.13)return null
+    if(type==='bracedPit'&&Math.max(a,b)<.59)return .12
+   }
+   if(type==='west'&&dx<-.17||type==='east'&&dx>.17)return null
+   return y
+  }
+ }
+}
+
 export function walkFloors(grid,decks,ground,roofAt){
  const nearby=index(decks||[],d=>[d.x0,d.x1,d.z0,d.z1])
  function base(x,z){

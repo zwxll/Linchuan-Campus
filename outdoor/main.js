@@ -1,10 +1,14 @@
 import {studios} from './studios.js'
-import {walkFloors} from './floors.mjs'
+import {walkFloors,lowFixtures} from './floors.mjs'
 import {campusClock} from './campus-clock.js'
 import {alumniBoard} from './alumni.js'
 import {makePlayer} from './avatar.js'
 import * as T from 'three'
 import {makeScene,unpack} from './scene.js'
+import {football,goals} from './football.js'
+import {tennis,tennisCourt} from './tennis.js'
+import {tableTennis,table} from './table-tennis.js'
+import {basketball,hoops} from './basketball.js'
 const $=id=>document.getElementById(id), canvas=$('world')
 const icons={
  leaf:'M20 3C17 6 9 3 5 9a7 7 0 0 0 10 9c5-3 5-10 5-15ZM3 21 14 10',
@@ -59,17 +63,27 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{ground,encounter,hitsDoor,hitsCar,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
+ const [gridBuf,{ground,encounter,hitsDoor,hitsCar,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
+ const hoopPrompt=$('hoopPrompt')
+ const nearbySport=()=>walking&&!air&&!ride&&!landing&&!jumpY&&(basket.near(focus)||footballGame.near(focus)||pingpong.near(focus)||tennisGame.near(focus))
+ hoopPrompt.onclick=()=>startSport(nearbySport())
+ function startSport(hoop,mode){
+  if(!hoop)return
+  courtGame=hoop===tennisCourt?tennisGame:hoop===table?pingpong:goals.includes(hoop)?footballGame:basket
+  releasePad();keys={};unlock();pointers.clear()
+  stepGoal=null;stick.onpointercancel();hoopPrompt.hidden=true;courtGame.start(hoop,role,mode)
+ }
  const grid=new Uint8Array(gridBuf)
  const shop=plan.spots.find(s=>s[0]==='U01')
  if(shop)shop.splice(1,3,'校园超市',221.5,243)
- const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-45.6],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4]]
+ const all=[['ALL','全校总览',0,107],...plan.spots,['GARDEN','校训花坛',104,279],['LAKE','北湖凉亭',-65,-45.6],['POND','南湖折桥',-16.5,278.0],['YARD','楼间花坛',17,175],['NET','球场围网',-91,224.4],['PENALTY','足球场 · 点球',goals[0].x,goals[0].z]]
  const byId=Object.fromEntries(all.map(s=>[s[0],s]))
  const path=['ALL','GATE','GARDEN','HALL','STATUE','TEACH_E1','INFO','CANTEEN','LAKE','GYM','TRACK','TEACH_W2','POND','ADMIN']
- const land={TEACH_TB:[156,218],ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,31],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[43.8,302],STAND:[-123,131],FLAG:[105,89],U01:[230,243]}
+ const land={TENNIS:[tennisCourt.x,tennisCourt.z+12.65],PENALTY:[goals[0].x+.55,goals[0].z+1.85],...Object.fromEntries(hoops.map(h=>[h.id,[h.x,h.z-3.25]])),TEACH_TB:[156,218],ALL:[84,322],GATE:[84,327],GARDEN:[104,291],HALL:[166,298],STATUE:[104,262],INFO:[106,38],CANTEEN:[3,35],GYM:[-80,31],TRACK:[-100,199],EAST_GATE:[252,40],U02:[-104,-84],LAKE:[-60,-26],POND:[-10,297],YARD:[-19,175],NET:[-89,238],TOWER:[78,322],ADMIN:[43.8,302],STAND:[-123,131],FLAG:[105,89],U01:[230,243]}
+ const fixture=lowFixtures(plan.tree_list)
  const {surface,surfaceAt}=walkFloors(grid,plan.decks,ground,roofAt)
  // Cast against the visible roof shape, not the rectangular flight exclusion zone.
  const roofMeshes=buildings.filter(m=>/^(TEACH_|CONN_|DORM_|AUX_|INFO|HALL|STAFF|ADMIN|CANTEEN|GYM|YOUTH|U01|STAND)/.test(m.userData.id))
@@ -98,6 +112,12 @@ async function start(){
  let eyeOffset=null,pendingYaw=0,pendingTilt=0
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
+ const resetSportInput=()=>{keys={};stick.onpointercancel()}
+ const basket=basketball(scene,camera,player,focus,move,resetSportInput)
+ const footballGame=football(scene,camera,player,resetSportInput)
+ const pingpong=tableTennis(scene,camera,player,resetSportInput)
+ const tennisGame=tennis(scene,camera,player,resetSportInput)
+ let courtGame=basket
  let steer=0
  let seated=null,curtainDrag=null
  let firstPerson=false,followDistance=Infinity
@@ -447,7 +467,7 @@ async function start(){
   const [,,x,z]=byId[id]
   if(foot){
    let [u,v]=nearest(...(pt||land[id]||[x,z+(/DORM/.test(id)?14:19)]))
-   if(!pt)yaw=id==='TEACH_TB'?0:id==='ALL'||id==='GATE'?-.1:Math.atan2(u-x,v-z)
+   if(!pt)yaw=id==='PENALTY'||id==='TENNIS'?0:hoops.some(h=>h.id===id)?Math.PI:id==='TEACH_TB'?0:id==='ALL'||id==='GATE'?-.1:Math.atan2(u-x,v-z)
    const sy=surface(u,v)??0
    focus.set(u,surfaceAt(u,v,sy)??sy,v);tilt=firstPerson?eyePitch:.155;heading=yaw
   }else{
@@ -482,8 +502,9 @@ async function start(){
   }
   tour=false;transition=null;stepGoal=null;modes()
  }
- function go(id){stop();visit(id,walking && id!=='ALL');$('atlas').close()}
+ function go(id){stop();visit(id,id==='PENALTY'||walking && id!=='ALL');$('atlas').close()}
  function change(dir){let list=path.includes(current)?path:all.map(a=>a[0]);go(list[(list.indexOf(current)+dir+list.length)%list.length])}
+ const onFixture=()=>focus.y<.8&&fixture(focus.x,focus.z)>0
  function move(dx,dz){
   let n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.22)),moved=false
   for(let i=0;i<n;i++)for(let [x,z] of [[dx/n,0],[0,dz/n]]){
@@ -512,8 +533,20 @@ async function start(){
      }
     }
    }
-   let h=surfaceAt(focus.x+x,focus.z+z,focus.y)
-   if(h===null||hitsWall(focus.x+x,h,focus.z+z))continue
+   const u=focus.x+x,v=focus.z+z
+   let h=surfaceAt(u,v,focus.y)
+   const top=focus.y<.8?fixture(u,v):undefined
+   if(top===null)continue
+   const supported=onFixture()
+   if(top!==undefined){
+    if(top>0&&(ride||top>focus.y+jumpY+(supported?.105:.015)))continue
+    h=top>0?top:h??ground(u,v,0)
+   }
+   if(h===null||hitsWall(u,h,v))continue
+   // Transfer support without adding the seat height to the jump apex.
+   if(!ride&&role!==2&&(top>0||supported)){
+    jumpY=Math.max(0,jumpY+focus.y-h)
+   }
    focus.x+=x;focus.z+=z;focus.y=h;moved=true
   }
   return moved
@@ -554,7 +587,7 @@ async function start(){
  }
  // The ground walk mask cannot represent overhead stairs or multiple floors.
  const boom=new T.Raycaster(),hits=[]
- const boomCenter=new V(),nearbyParts=[]
+ const boomCenter=new V(),nearbyParts=[],nearbyBoxes=[]
  let boomRadius=0
  function clearDistance(origin,offset,length){
   ensureWalkData()
@@ -564,6 +597,8 @@ async function start(){
   // when the entire new camera reach no longer fits inside the cached sphere.
   if(boomCenter.distanceTo(origin)+boom.far>boomRadius){
    boomCenter.copy(origin);boomRadius=boom.far+2
+   nearbyBoxes.length=0
+   for(const box of studioCameraBoxes)if(box.distanceToPoint(origin)<=boomRadius)nearbyBoxes.push(box)
    nearbyParts.length=0
    for(const mesh of buildings){
     // Thin balusters otherwise retract the camera at every post.
@@ -573,6 +608,9 @@ async function start(){
     if(!parts)nearbyParts.push(mesh)
     else for(const part of parts)if(part.geometry.boundingBox.distanceToPoint(origin)<=boomRadius)nearbyParts.push(part)
    }
+  }
+  for(const box of nearbyBoxes){
+   if(boom.ray.intersectBox(box,point))length=Math.min(length,Math.max(0,point.distanceTo(origin)-.12))
   }
   for(const part of nearbyParts)if(boom.ray.intersectsBox(part.geometry.boundingBox))part.raycast(boom,hits)
   for(const hit of hits)length=Math.min(length,Math.max(0,hit.distance-.3))
@@ -654,7 +692,10 @@ async function start(){
      }
      flight.lift=T.MathUtils.smoothstep(verticalTime,0,.39)
      if(verticalTime<1)tilt=T.MathUtils.damp(tilt,.42,4,dt)
-    }else{const sh=surfaceAt(focus.x,focus.z,focus.y);if(sh!==null)focus.y=T.MathUtils.damp(focus.y,sh,18,dt)}
+    }else if(!onFixture()){
+     const sh=surfaceAt(focus.x,focus.z,focus.y)
+     if(sh!==null)focus.y=T.MathUtils.damp(focus.y,sh,18,dt)
+    }
    }
    const dx=focus.x-x,dz=focus.z-z,moving=Math.hypot(dx,dz)
    if(moving&&front){front=false;skills()}
@@ -670,7 +711,7 @@ async function start(){
    const sprint=!!(fast&&!ride&&!air&&!landing&&!laugh&&moving>.001)
    player.root.rotation.y=ride?heading+(front?pi:0):firstPerson?yaw:heading
    let steps=null
-   if(!ride&&!air&&!landing&&!laugh){
+   if(!ride&&!air&&!landing&&!laugh&&!jumpY&&!onFixture()){
     const center=stepHeight()
     const ahead=stepHeight(moving ? .4 : .16),behind=stepHeight(moving?-.4:-.1),rise=ahead-behind
     const edge=Math.max(ahead,behind,stepHeight(0,.16),stepHeight(0,-.16))-center
@@ -810,9 +851,10 @@ async function start(){
   if(eyeOffset)eyeOffset.addScaledVector(camera.getWorldDirection(new V()),dist-next)
   dist=next
  }
- canvas.onwheel=e=>{stop();zoom(Math.exp(e.deltaY*.001))}
+ canvas.onwheel=e=>{if(courtGame.active)return;stop();zoom(Math.exp(e.deltaY*.001))}
  canvas.oncontextmenu=e=>e.preventDefault()
  canvas.onpointerdown=e=>{
+  if(courtGame.active)return
   if(e.button===0&&!freeLook&&walking&&rm302?.inRoom(focus)){
    const [x,y]=toViewXY(e.clientX,e.clientY)
    ray.setFromCamera({x:x/viewW()*2-1,y:1-y/viewH()*2},camera)
@@ -835,6 +877,7 @@ async function start(){
   stop();canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,e);drag=pointers.size>1;oldGap=0
  }
  canvas.ondblclick=e=>{
+  if(courtGame.active)return
   if(walking||!freeLook||document.pointerLockElement!==canvas||e.sourceCapabilities?.firesTouchEvents)return
   const hit=pick(e)
   if(hit)visit(current,true,[hit.point.x,hit.point.z])
@@ -1089,29 +1132,57 @@ async function start(){
   ...all.map(([id,name])=>id==='HALL'?{id,name:name+' · 若士楼',enter:enterHall}:
     {id,name,enter:['GYM','CANTEEN'].includes(id)?()=>enterVenue(id):null})
  ]
- let enterableOnly=false
- function filterPlaces(only){
-  enterableOnly=only
-  $('allPlaces').setAttribute('aria-pressed',String(!only))
-  $('enterablePlaces').setAttribute('aria-pressed',String(only))
+ function playFromMap(mode){
+  if(mode==='tennis'){
+   stop();$('atlas').close()
+   visit('TENNIS',true,null,false);startSport(tennisCourt);return
+  }
+  if(mode==='table'){
+   stop();$('atlas').close()
+   visit('B_S',true,[table.x,table.z+2.1],false)
+   yaw=heading=0;startSport(table);return
+  }
+  const sites=mode==='basket'?hoops:goals
+  const distance=s=>Math.hypot(s.x-focus.x,s.z-focus.z)
+  const site=sites.reduce((a,b)=>distance(a)<=distance(b)?a:b)
+  stop();$('atlas').close()
+  if(site.id)visit(site.id,true,null,false)
+  else{
+   visit('PENALTY',true,[site.x+.55,site.z+1.85*Math.cos(site.yaw)],false)
+   yaw=heading=site.yaw
+  }
+  startSport(site,mode)
+ }
+ const games=[
+  {name:'网球 · 单打对决',keywords:'网球场 对打 抢七',goTo:()=>playFromMap('tennis')},
+  {name:'乒乓球 · 单打对决',keywords:'对打 南篮球场 球台',goTo:()=>playFromMap('table')},
+  {name:'篮球 · 运球投篮',keywords:'篮球场 篮球投篮',goTo:()=>playFromMap('basket')},
+  {name:'足球 · 点球挑战',keywords:'足球场 射门',goTo:()=>playFromMap('penalty')},
+  {name:'足球 · 带球突破',keywords:'足球场 射门',goTo:()=>playFromMap('break')}
+ ]
+ let category='allPlaces'
+ function filterPlaces(id){
+  category=id
+  for(const button of $('atlasFilters').children)button.setAttribute('aria-pressed',String(button.id===id))
   list()
  }
  function list(){
   const res=$('results'),query=$('query').value.replace(/\s/g,'')
-  const places=mapPlaces.filter(({name,keywords='',enter})=>
-   (!enterableOnly||enter)&&(name+keywords).replace(/\s/g,'').includes(query))
+  const gaming=category==='gamePlaces'
+  const places=(gaming?games:mapPlaces).filter(({name,keywords='',enter})=>
+   (category!=='enterablePlaces'||enter)&&(name+keywords).replace(/\s/g,'').includes(query))
   res.replaceChildren()
-  $('resultCount').textContent=places.length+' 个地点'
+  $('resultCount').textContent=places.length+(gaming?' 个游戏':' 个地点')
   for(const {id,name,enter,goTo} of places){
    const row=document.createElement('button'),label=document.createElement('span'),detail=document.createElement('small')
    label.textContent=name
-   detail.textContent=enter?'可进入　›':'›'
+   detail.textContent=gaming?'开始　›':enter?'可进入　›':'›'
    row.append(label,detail)
    row.classList.toggle('active',id===current)
    row.onclick=enter||goTo||(()=>id==='ALL'?$('home').click():go(id))
    res.append(row)
   }
-  if(!places.length)res.textContent='未找到地点'
+  if(!places.length)res.textContent=gaming?'未找到游戏':'未找到地点'
  }
  const rm302=classrooms?.room302||null,rm302UI=[]
  let primary302=null
@@ -1276,9 +1347,8 @@ async function start(){
   }
  }
  $('query').oninput=list
- $('allPlaces').onclick=()=>filterPlaces(false)
- $('enterablePlaces').onclick=()=>filterPlaces(true)
- $('mini').onclick=$('search').onclick=()=>{unlock();stop();$('query').value='';filterPlaces(false);chartDraw(true);$('atlas').showModal()}
+ for(const button of $('atlasFilters').children)button.onclick=()=>filterPlaces(button.id)
+ $('mini').onclick=$('search').onclick=()=>{unlock();stop();$('query').value='';filterPlaces('allPlaces');chartDraw(true);$('atlas').showModal()}
  $('help').onclick=()=>{unlock();stop();$('guide').showModal()}
  document.querySelectorAll('.close').forEach(b=>b.onclick=()=>b.parentElement.close())
  $('prev').onclick=()=>change(-1);$('next').onclick=()=>change(1)
@@ -1438,6 +1508,7 @@ async function start(){
  document.addEventListener('webkitfullscreenchange',onFsChange)
  syncOrientUI()
  window.onkeydown=e=>{
+  if(courtGame.active){keys[e.code]=true;courtGame.key(e,true);return}
   if(e.key==='Alt'){
    if(document.pointerLockElement===canvas||freeLook){e.preventDefault();unlock()}
    return
@@ -1461,6 +1532,7 @@ async function start(){
    if(e.code==='Escape'&&!talk.hidden){closeTalk();return}
    if(seated&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)stand302();return}
    if(digit>=0){if(!e.repeat)switchRole(digit);return}
+   if(e.code==='KeyE'&&nearbySport()&&!e.repeat){e.preventDefault();hoopPrompt.click();return}
    if(e.code==='KeyE'&&besideBoard()&&!e.repeat){e.preventDefault();$('boardPrompt').click();return}
    if(e.code==='KeyE'&&!air&&primary302&&!e.repeat){e.preventDefault();interact302(primary302);return}
    if(e.code==='KeyE'&&!air&&nearby){e.preventDefault();if(!e.repeat)speakOutside();return}
@@ -1474,8 +1546,11 @@ async function start(){
    KeyB:()=>{for(let m of new Set(buildings.map(o=>o.material)))m.wireframe=!m.wireframe},Escape:()=>{stop();$('ui').hidden=false}}
   actions[e.code]?.()
  }
- window.onkeyup=e=>keys[e.code]=false
- window.onblur=()=>{releasePad();pendingYaw=pendingTilt=0;keys={};pointers.clear();unlock();stick.onpointercancel()}
+ window.onkeyup=e=>{
+  if(courtGame.active)courtGame.key(e,false)
+  keys[e.code]=false
+ }
+ window.onblur=()=>{courtGame.cancelCharge();releasePad();pendingYaw=pendingTilt=0;keys={};pointers.clear();unlock();stick.onpointercancel()}
  const params=new URLSearchParams(location.search)
  visit(byId[params.get('spot')]?params.get('spot'):'ALL',params.has('walk'),null,false)
  let last=performance.now(),prevDraw=0,markerKey=''
@@ -1483,6 +1558,12 @@ async function start(){
  function loop(t){
   const dt=clamp((t-last)/1000,0,.08);last=t
   if(picker.open||$('alumni').open){requestAnimationFrame(loop);return}
+  if(courtGame.active){
+   courtGame.frame(dt,keys,joy);renderer.render(scene,camera);requestAnimationFrame(loop);return
+  }
+  const sport=nearbySport()
+  if(sport&&hoopPrompt.hidden)hoopPrompt.lastChild.textContent=sport===tennisCourt?' 网球对打':sport===table?' 乒乓球对打':goals.includes(sport)?' 足球挑战':' 拾球投篮'
+  hoopPrompt.hidden=!sport
   update(dt,t)
   $('boardPrompt').hidden=!besideBoard()
   update302UI()

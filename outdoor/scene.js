@@ -1,10 +1,11 @@
+import {streetTrees} from './south-street.js'
 import {openStudios,buildStudios} from './studios.js'
 import {lakeBridge} from './lake-bridge.js'
 import {traffic} from './traffic.mjs'
 import {fleet} from './vehicles.js'
 import {landscape,turf} from './vegetation.js'
 import {cement,marking,curb,roadMaps,roadNoise,concrete,wornPaint,stoneEdge} from './road-surface.js'
-import {lakeShift,bankOffset,extendAdminRoad,modelGround,adminPorch,westPorch,internationalPorch} from './floors.mjs'
+import {lakeShift,bankOffset,extendAdminRoad,modelGround,parkBenches,adminPorch,westPorch,internationalPorch} from './floors.mjs'
 import {buildSouthGate} from './south-gate.js'
 import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
@@ -556,6 +557,7 @@ export async function makeScene(canvas,onStage){
   if(n==='西窗磨砂'){m.emissive=new T.Color(0xc8e6ec);m.emissiveIntensity=.65}
   
   if(n==='礼堂米黄石')m.color.set(0xb4b3ad)
+  if(n==='网球白网'){m.color.set(0x182734);m.transparent=true;m.opacity=.26;m.depthWrite=false}
   if(n==='菱形球网'){
    m.transparent=true;m.opacity=info.opacity
    if(netTex)m.map=netTex
@@ -1059,9 +1061,7 @@ export async function makeScene(canvas,onStage){
  // Campus micro-props (swjtu-3d): park benches & paired recycling bins.
  {
   const dm=new T.Object3D(),cc=new T.Color()
-  const benchCoords=[]
-  for(const z of [110,150,190,230])benchCoords.push([93.2,z,Math.PI/2],[113.8,z,-Math.PI/2])
-  for(const z of [-22,-55,-88])benchCoords.push([171.5,z,Math.PI/2])
+  const benchCoords=parkBenches
   const bWood=new T.InstancedMesh(box,new T.MeshLambertMaterial({color:0x9c6b43}),benchCoords.length*2)
   const bIron=new T.InstancedMesh(box,new T.MeshLambertMaterial({color:0x2b333b}),benchCoords.length*2)
   const bins=new T.InstancedMesh(box,new T.MeshLambertMaterial({color:0xffffff}),benchCoords.length*2)
@@ -1350,7 +1350,8 @@ export async function makeScene(canvas,onStage){
   [-82,-32,6,3],[-74,-31.45,5.7,3],[-68,-31.65,5,1],[-59,-32,6,3],
   [179.55,289,8,0],[192,289,8,0],[233,305,8,0],[227,310,7,0],
   ...[239,249,265,277,290].map(z=>[224.2,z,7.4,0]),
-  ...[155,174,193,213].map(x=>[x,313.5,8,0])
+  ...[155,174,193,213].map(x=>[x,313.5,8,0]),
+  ...streetTrees,...surroundings.southTrees
  ])
  // White plaster returns around the classroom end wall at each west-block stair landing.
  const plaster=mats.find(m=>m.name==='西楼白灰.191')
@@ -1360,7 +1361,7 @@ export async function makeScene(canvas,onStage){
   endWall.receiveShadow=true
   scene.add(endWall)
  }
- const studios=buildStudios(scene,pillars)
+ const studioCameraBoxes=[],studios=buildStudios(scene,pillars,studioCameraBoxes)
  const classrooms=buildClassrooms(scene,plan.classrooms,wardrobe)
  encounter.people.push(...(classrooms.classmates||[]))
  // Restore full paving width where the original path was clipped by the gym apron.
@@ -1540,7 +1541,7 @@ export async function makeScene(canvas,onStage){
   renderer.shadowMap.needsUpdate=true
  }
  light(0)
- return {encounter,hitsDoor:gate.hitsDoor,hitsCar:roadTraffic.hitsCar,ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null,riding=false){
+ return {encounter,hitsDoor:gate.hitsDoor,hitsCar:roadTraffic.hitsCar,ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null,riding=false){
    roadTraffic.update(t,player,riding)
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))

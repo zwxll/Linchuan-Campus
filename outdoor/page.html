@@ -3,6 +3,46 @@
 <style>/*CSS*/</style>
 <body>
 <canvas id="world"></canvas>
+<section id="tennis" hidden aria-label="网球单打">
+ <div id="tennisResult" hidden role="status"><b></b><span></span></div>
+ <div class="basketball-top"><h2>网球</h2><strong></strong><button id="leaveTennis">退出 <kbd>Esc</kbd></button></div>
+ <div class="basketball-controls">
+  <output aria-live="polite"></output>
+  <div class="kick-row"><button data-turn="-1" aria-label="左移">◀</button><button id="tennisHit"></button><button data-turn="1" aria-label="右移">▶</button></div>
+  <small>A / D 移动 · 对准自动回击 · 空格发球或加力</small>
+ </div>
+</section>
+<section id="pingpong" hidden aria-label="乒乓球单打">
+ <div id="rallyResult" hidden role="status"><b></b><span></span></div>
+ <div class="basketball-top"><h2>乒乓球</h2><strong></strong><button id="leaveTable">退出 <kbd>Esc</kbd></button></div>
+ <div class="basketball-controls">
+  <output aria-live="polite"></output>
+  <div class="kick-row"><button data-shift aria-label="左移">◀</button><button id="rallyHit"></button><button data-shift aria-label="右移">▶</button></div>
+  <small>A / D 左右移动 · 对准自动接球 · 空格发球或加力</small>
+ </div>
+</section>
+<section id="football" hidden aria-label="足球挑战">
+ <dialog id="footballModes" aria-labelledby="footballTitle">
+  <header><h3 id="footballTitle">选择足球玩法</h3><button id="cancelFootball" aria-label="返回校园">×</button></header>
+  <button id="playPenalty"><kbd>1</kbd><span>点球挑战<small>定点射门，挑战守门员</small></span></button>
+  <button id="playBreak"><kbd>2</kbd><span>带球突破<small>带球绕过两名后卫，再射门</small></span></button>
+ </dialog>
+ <div class="basketball-top"><h2>点球挑战</h2><strong id="kickScore"></strong><button id="changePlay">带球突破</button><button id="leavePitch">退出 <kbd>Esc</kbd></button></div>
+ <div class="basketball-controls">
+  <output aria-live="polite"></output>
+  <progress aria-label="射门力度" max="1" value="0"></progress>
+  <div class="kick-row"><button aria-label="向左瞄准">◀</button><button id="kick">按住射门 <kbd>空格</kbd></button><button aria-label="向右瞄准">▶</button></div>
+ </div>
+</section>
+<section id="basketball" hidden aria-label="篮球投篮">
+ <span id="rimScore" hidden aria-hidden="true"></span>
+ <div class="basketball-top"><h2></h2><button id="leaveHoop">退出投篮 <kbd>Esc</kbd></button></div>
+ <div class="basketball-controls">
+  <output aria-live="polite"></output>
+  <div class="shot-meter"><progress aria-label="出手力度" max="1" value="0"></progress></div>
+  <button id="shoot">按住投篮 <kbd>空格</kbd></button>
+ </div>
+</section>
 <div id="ui">
 <div id="marks"></div>
 <div id="timeCard" aria-label="临川一中 · 上顿渡校区">
@@ -75,6 +115,7 @@
 <button id="fold" data-icon="fold" aria-expanded="true" title="收起操作栏 T" aria-label="收起操作栏"></button>
 </div>
 <button id="npcPrompt" hidden><kbd>E</kbd><span>对话</span></button>
+<button id="hoopPrompt" hidden><kbd>E</kbd> 拾球投篮</button>
 <button id="boardPrompt" hidden><kbd>E</kbd> 毕业留言板</button>
 <div id="targets" hidden></div>
 <section id="roomBar" class="panel" aria-label="九班室内互动" hidden></section>
@@ -89,6 +130,7 @@
 <div id="atlasFilters" role="group" aria-label="地点筛选">
 <button id="allPlaces" aria-pressed="true">全部</button>
 <button id="enterablePlaces" aria-pressed="false">可进入</button>
+<button id="gamePlaces" aria-pressed="false">游戏</button>
 </div>
 <small id="resultCount" aria-live="polite"></small>
 <div id="results"></div>

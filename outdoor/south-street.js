@@ -1,6 +1,10 @@
 import {fleet} from './vehicles.js'
 import * as T from 'three'
 
+// Keep the two crossings, scooter groups and the compound entrance clear.
+export const streetTrees=[26,35,47,56,65,73,83,92,116,123.5,134,145,152,161,170,183]
+ .map((x,i)=>[x,360,5.15+(x*13%15)*.1,i%4===1?0:3])
+
 // The street faces north (-Z), so the east shops appear on the left from campus.
 const east=['小糕学姐','膳当家 黄焖鸡饭','飞视眼镜','桃酥小铺','稻道湘','正新鸡排','南昌拌粉','鲜果茶饮','文具书店','烘焙坊','餐饮小馆','便利店','眼镜店','早餐铺','文印店']
 const west=['淘优食品超市','朴香村','马得利餐饮','沙县小吃','古茗 GOODME','面包房','五谷渔粉','芝士烤薯','米粉店','书店','牛肉面','文具店','快餐店','便利店','药房']
@@ -12,6 +16,8 @@ function streetAtlas(){
  const c=document.createElement('canvas')
  c.width=2048;c.height=1024
  const g=c.getContext('2d')
+ let seed=203
+ const random=()=> (seed=seed*16807%2147483647)/2147483647
  function tile(i,bg){
   g.setTransform(1,0,0,1,i%8*256,Math.floor(i/8)*128)
   g.fillStyle=bg;g.fillRect(0,0,256,128)
@@ -23,7 +29,8 @@ function streetAtlas(){
  ;[...east,...west].forEach((s,i)=>{
   tile(i,palette[i])
   g.fillStyle='#ffffff44';g.fillRect(8,10,240,2);g.fillRect(8,114,240,2)
-  label(s,Math.min(56,238/s.length),i===0?'#543c22':'#fff9dd',82)
+  label(s,Math.min(49,224/s.length),i===0?'#543c22':'#fff9dd',73)
+  label(['欢迎光临  ·  学成路店','上顿渡店   营业中','临川一中对面'][i%3],13,i===0?'#543c22':'#fff1da',102)
  })
  tile(30,'#d9d4c6');label('文  景  苑',78,'#694722',93);label('文  景  苑',78,'#cca455',89)
  tile(31,'#ad2429');label('招租学生',46,'#ffdb76',57);label('房屋出租',31,'#fff9ef',103)
@@ -51,7 +58,16 @@ function streetAtlas(){
    }
   }
   g.fillStyle='#25292c';g.fillRect(i%2?16:134,14,95,114)
-  g.fillStyle='#92b8c42e';g.fillRect(0,0,256,128)
+  const reflection=g.createLinearGradient(0,0,15,128)
+  reflection.addColorStop(0,'#11182199');reflection.addColorStop(.4,'#a4c5d468');reflection.addColorStop(1,'#859b991e')
+  g.fillStyle=reflection;g.fillRect(0,0,256,128)
+  for(const x of (i%3===0?[10,211]:i%3===1?[211]:[])){
+   g.fillStyle=['#f7ecda','#b34227','#dfb65c'][i%3];g.fillRect(x,33,34,53)
+   g.fillStyle='#6c301c';g.beginPath();g.arc(x+17,56,13,0,Math.PI*2);g.fill()
+   g.fillStyle='#f2b666'
+   for(let k=0;k<22;k++)g.fillRect(x+8+random()*15,48+random()*15,3,3)
+   g.fillStyle='#391f19';g.fillRect(x+4,74,26,3)
+  }
   for(let k=0;k<6;k++){g.fillStyle='#bbb8ab';g.fillRect(k*50,0,3,128)}
   g.fillStyle=palette[i];g.fillRect(0,71,256,6)
  }
@@ -61,6 +77,26 @@ function streetAtlas(){
  g.strokeStyle='#959488';g.lineWidth=3
  for(let k=1;k<=6;k++){g.beginPath();g.ellipse(92,64,11*k,8*k,0,0,Math.PI*2);g.stroke()}
  tile(56,'white')
+ // Four terracotta and two chalk render samples, one double-window bay per tile.
+ for(let i=0;i<6;i++){
+  tile(57+i,['#c0806c','#bf806d','#be7c65','#c5846e','#d3cfc4','#c9c6be'][i])
+  for(let y=0;y<128;y+=5)for(let x=0;x<256;x+=10){
+   g.fillStyle=random()<.5?'#ffffff09':'#401c160b';g.fillRect(x,y,9.5,4.6)
+  }
+  for(let k=0;k<260;k++){
+   const x=random()*256,y=random()*128
+   g.fillStyle='#402d2310';g.fillRect(x,y,random()*2,random()*27)
+  }
+  for(const x of [63,192]){
+   const stain=g.createLinearGradient(0,87,0,128)
+   stain.addColorStop(0,'#301b1639');stain.addColorStop(1,'#301b1600')
+   g.fillStyle=stain;g.fillRect(x-32,87,64,41)
+   for(let k=0;k<15;k++)g.fillRect(x-30+random()*58,87,1+random()*2,random()*40)
+  }
+  const edge=g.createLinearGradient(0,0,256,0)
+  edge.addColorStop(0,'#321e1877');edge.addColorStop(.19,'#321e1800');edge.addColorStop(.86,'#321e1800');edge.addColorStop(1,'#321e1855')
+  g.fillStyle=edge;g.fillRect(0,0,256,128)
+ }
  const light=document.createElement('canvas')
  light.width=1024;light.height=512
  const l=light.getContext('2d')
@@ -85,10 +121,10 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
  const tint=new T.Color(),pos=[],uv=[],rgb=[],norm=[],idx=[]
  // Front faces use an atlas cell, sides take their plain return colour.
  const box=(...args)=>part(cube,...args)
- function part(shape,x,y,z,w,h,d,color,tile=56){
+ function part(shape,x,y,z,w,h,d,color,tile=56,side=false){
   const first=pos.length/3,a=shape.attributes
   for(let j=0;j<a.position.count;j++){
-   const front=a.normal.getZ(j)<0,k=front?tile:56
+   const front=side?Math.abs(a.normal.getX(j))>.9:a.normal.getZ(j)<0,k=front?tile:56
    pos.push(x+a.position.getX(j)*w,y+a.position.getY(j)*h,z+a.position.getZ(j)*d)
    norm.push(a.normal.getX(j),a.normal.getY(j),a.normal.getZ(j))
    tint.set(front&&k!==56?0xffffff:color)
@@ -134,6 +170,15 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
    box(x,1.45,363.98,5.19,2.8,.12,dark,j%8===3?54:48+id%6)
    box(x-2.6,1.46,363.8,.22,2.86,.49,grey)
    box(x,2.82,363.44,5.42,.1,.86,dark)
+   box(x,4.34,363.31,5.44,.07,.28,grey)
+   if(j%8!==3){
+    const door=x+(id%2?.97:-.97)
+    for(const s of [-1,1]){
+     box(door+s*.09,1.21,363.86,.035,.58,.065,ivory)
+     box(x+s*2.39,1.44,363.87,.085,2.74,.13,ivory)
+    }
+    box(door,.105,363.61,1.98,.12,.68,grey)
+   }
   }
   for(let j=0;j<5;j++){
    const x=towerCenter+(j-2)*bayW
@@ -148,6 +193,10 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
    for(let k=0;k<5;k++)box(x,38.03+k*.33,364.22,4,.13,.17,grey)
    for(let f=0;f<11;f++){
     const y=6.21+f*3,b=j*11+f+(side+1)*3
+    for(const s of [-1,1]){
+     box(x+s*4.91,y,364.986,5.48,3,.024,brick,f<9?57+(b+(s+1)*1.5)%4:61+b%2)
+     box(x+s*4.85,y-.66,364.82,.15,.086,.18,grey)
+    }
     box(x,y,364.21,3.9,2.54,.17,dark,40+(b*3+j*f)%8)
     box(x,y-1.32,364.11,4,.12,.3,ivory)
     if(f>0&&f<6&&b%3===1)box(x,y-.42,364.08,2.34,1.05,.08,grey,31)
@@ -159,6 +208,9 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
       const u=x+dx+Math.sign(dx)*.44
       box(u,y-1.07,364.73,.87,.51,.55,ivory,55)
       box(u,y-1.36,364.7,.97,.055,.64,dark)
+      const pipe=x+Math.sign(dx)*4.85
+      box((pipe+u)/2,y-1.12,364.8,Math.abs(pipe-u),.047,.05,0xd6bfa5)
+      for(const s of [-1,1])box(u+s*.29,y-1.51,364.83,.05,.29,.09,0x51433c)
      }
      box(x+dx,y,379.03,1.67,1.5,.08,dark,32+(n+3)%8)
     }
@@ -168,8 +220,15 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
   }
   for(const s of [-1,1]){
    const x=towerCenter+s*(towerW/2+.03)
-   solid(x,21.21,372,.14,33,12.8,ivory)
-   for(let f=0;f<11;f++)box(x+s*.09,6.21+f*3,372,.09,1.55,1.35,dark)
+   for(let f=0;f<11;f++){
+    const y=6.21+f*3
+    for(const offset of [-4.25,0,4.25]){
+     const tile=offset===0||f>=9?61+f%2:57+f%4
+     box(x,y,372+offset,.14,3,4.25,ivory,tile,true)
+    }
+    box(x+s*.09,y,372,.09,1.55,1.35,dark,32+f%8,true)
+    if(f%2===0)box(x+s*.08,y-1.45,372,.07,.104,13.95,ivory)
+   }
   }
  }
  // Short cross streets at the ends, pavement joints and parking strip.
@@ -184,7 +243,7 @@ export function southStreet(group,addSolid,addSlab,closeDetails,pillars){
   box(x,.07,359,76,.022,.09,ivory)
  }
  for(let x=24;x<187;x+=3)box(x,.047,361.5,.025,.013,4.8,grey)
- for(const x of [35,50,65,80,94,117,132,146,160,175]){
+ for(const [x] of streetTrees){
   pillars.push(new T.Box3(new T.Vector3(x-.21,0,359.79),new T.Vector3(x+.21,3,360.21)))
   box(x,.075,360,1.56,.07,1.56,0x695745)
   for(const s of [-1,1]){
