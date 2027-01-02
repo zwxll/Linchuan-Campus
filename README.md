@@ -1,6 +1,6 @@
 # 漫游临川一中 · Linchuan Campus
 
-[在线漫游](https://zwxll.github.io/Linchuan-Campus/) · [打开校园地图](https://zwxll.github.io/Linchuan-Campus/?map) · [从南门出发](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk) · [下载 v1.0 离线版](https://github.com/zwxll/Linchuan-Campus/releases/download/v1.0/Linchuan-Campus-v1.0.html)
+[在线漫游](https://zwxll.github.io/Linchuan-Campus/) · [打开校园地图](https://zwxll.github.io/Linchuan-Campus/?map) · [从南门出发](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk) · [下载 v1.1 离线版](https://github.com/zwxll/Linchuan-Campus/releases/download/v1.1/Linchuan-Campus-v1.1.html)
 
 从南门进校，骑车去三教，在九班的座位上听一遍上课铃。也可以沿着北湖散步，在湖心桥上看日落，回到校门口给同学留一封信。
 
@@ -8,7 +8,7 @@
 
 [![漫游临川一中 v1.0 全校俯瞰](docs/images/v1-overview.jpg)](https://zwxll.github.io/Linchuan-Campus/)
 
-## v1.0 漫游指南
+## v1.1 漫游指南
 
 | [从南门进校](https://zwxll.github.io/Linchuan-Campus/?spot=GATE&walk) | [去北湖看桥](https://zwxll.github.io/Linchuan-Campus/?spot=LAKE) |
 | :---: | :---: |
@@ -16,6 +16,7 @@
 
 - **选角色**　男生、女生可以步行、跑跳和骑自行车。奶娃可以飞行、捧腹大笑。南门伸缩门会跟随通行状态开合，路上能遇到学生和来往车辆。
 - **找教室**　按 **M** 打开地图，在「可进入」中选择九班（三教 302）、阶梯教室、风雨操场或食堂。靠近可互动的位置时，按 **E** 操作。
+- **玩游戏**　按 **M** 打开地图，选择「游戏」，就能开始篮球投篮、足球点球、带球突破、乒乓球或网球对打。
 - **换季节**　在「四季」中切换校园景色，冬季还能调节雪量。学生默认穿冬季校服，可以手动换装，或选择「跟随季节」。
 - **听铃声**　调整校园时间和倍速，观察白天、傍晚与夜景的变化。可以试听上、下课铃，也可以关闭自动铃声。
 - **看细节**　走一遍教学楼前的长坡道和国际部的折返坡道，再去北湖看看桥心石座、雕花栏杆和桥墩。
