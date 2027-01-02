@@ -63,7 +63,7 @@ async function start(){
    if(loadFill)loadFill.style.width='100%'
   }
  }
- const [gridBuf,{ground,encounter,hitsDoor,hitsCar,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw,wardrobe,setSeason,setSnow}]=await Promise.all([
+ const [gridBuf,{ground,encounter,hitsDoor,hitsCar,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw,render,wardrobe,setSeason,setSnow}]=await Promise.all([
   unpack(mask),
   makeScene(canvas,setLoad),
  ])
@@ -108,7 +108,7 @@ async function start(){
   }
   return land.ALL
  }
- let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=false,night=0
+ let current='ALL',walking=false,tour=false,paused=matchMedia('(prefers-reduced-motion)').matches,labels=false
  let eyeOffset=null,pendingYaw=0,pendingTilt=0
  let yaw=.43,tilt=.72,dist=550,focus=new V(),clock=0,travel=0,stepGoal=null,transition,keys={},joy=[0,0]
  const player=makePlayer(scene,wardrobe),roles=['boy','girl','baby']
@@ -1435,7 +1435,7 @@ async function start(){
   if(e.key==='Escape'||e.code==='KeyH')showSeasons(false)
  })
  applySeason()
- campusClock(i=>{if(night!==i){night=i;light(i)}},toast)
+ campusClock(light,toast)
  $('tags').onclick=()=>{labels=!labels;$('tags').classList.toggle('active',labels);toast(labels?'显示地标':'隐藏地标')}
  $('photo').onclick=()=>{
   if(renderer.getPixelRatio()!==fullRatio)renderer.setPixelRatio(fullRatio)
@@ -1559,7 +1559,7 @@ async function start(){
   const dt=clamp((t-last)/1000,0,.08);last=t
   if(picker.open||$('alumni').open){requestAnimationFrame(loop);return}
   if(courtGame.active){
-   courtGame.frame(dt,keys,joy);renderer.render(scene,camera);requestAnimationFrame(loop);return
+   courtGame.frame(dt,keys,joy);render(player.root.position);requestAnimationFrame(loop);return
   }
   const sport=nearbySport()
   if(sport&&hoopPrompt.hidden)hoopPrompt.lastChild.textContent=sport===tennisCourt?' 网球对打':sport===table?' 乒乓球对打':goals.includes(sport)?' 足球挑战':' 拾球投篮'

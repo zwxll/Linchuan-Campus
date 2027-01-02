@@ -115,12 +115,12 @@ export function campusClock(setLight,toast){
    const period=periodAt(minute),next=(period+1)%periods.length
    $('light').title='切换至'+names[next]+' · '+format(periods[next])
    time.dataset.period=period
-   setLight(period)
+   setLight(period,minute)
    slider.value=minute
    slider.setAttribute('aria-valuetext',format(minute))
    $('earlier').disabled=minute===morning
    $('later').disabled=minute===finish
-   $('dayPeriod').textContent=format(minute)+' · '+names[period]
+   $('dayPeriod').textContent=format(minute)+' · '+(minute<510?'清晨':names[period])
    time.querySelector('span').textContent=format(minute)
    if(minute===finish){
     base=finish

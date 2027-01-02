@@ -10,6 +10,7 @@ import {buildSouthGate} from './south-gate.js'
 import {buildEastGate} from './east-gate.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
+import {actorShadows} from './actor-shadows.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {decodeLCP3,isLCP3} from './model-codec.js'
 import {campusStudents} from './avatar.js'
@@ -254,6 +255,12 @@ function refineGrounds({batches,mats}){
   if(!b.id&&['白模 · 主体','浅灰 · 暂估体块','屋顶石板','水沟压顶白'].includes(name)){
    old=i=>Math.abs(p[3*i]+65)<3.1&&Math.abs(p[3*i+2]+41.5)<9.1
   }
+  // The shared wall material pushes markings into the asphalt. The east junction
+  // uses its own paint, with the crosswalk aligned to the side street.
+  if(!b.id&&name==='白模 · 主体'){
+   const previous=old
+   old=i=>previous(i)||(p[3*i]>261&&p[3*i+1]<0&&p[3*i+2]>-54&&p[3*i+2]<141)
+  }
   if(b.id==='TEACH_W1'&&['东门台阶灰','楼间路缘石','深灰金属','不锈钢栏杆'].includes(name)){
    old=i=>p[3*i]>55.6&&p[3*i]<65.6&&p[3*i+2]>251.7&&p[3*i+1]<1.3
   }
@@ -496,11 +503,11 @@ export async function makeScene(canvas,onStage){
  sun.target.position.set(0,0,105)
  scene.add(sun,sun.target,hemi)
  sun.castShadow=true
- const sr=innerWidth>800?2048:1536
+ const sr=Math.min(renderer.capabilities.maxTextureSize,innerWidth>800?3072:1536)
  sun.shadow.mapSize.set(sr,sr)
  Object.assign(sun.shadow.camera,{left:-388,right:388,top:370,bottom:-370,near:10,far:1500})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.normalBias=.11
+ sun.shadow.normalBias=.075
  sun.shadow.bias=-.00012
  let lake,mirror
  const closeDetails=[],streetDetails=[],surfaces=[],buildings=[],pillars=[],lamps=new Set(),time={value:0},evening={value:0}
@@ -1036,15 +1043,17 @@ export async function makeScene(canvas,onStage){
  }
  const updateLevels=buildingLevels(scene,buildings,frostLevel)
  const sky=new T.Mesh(new T.SphereGeometry(1650,40,20),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,uniforms:{zen:{value:new T.Color()},edge:{value:new T.Color()},brightness:{value:1},clockTime:time},
+   side:T.BackSide,depthWrite:false,uniforms:{zen:{value:new T.Color()},edge:{value:new T.Color()},brightness:{value:1},clockTime:time,sunDir:{value:new T.Vector3()},beam:{value:1}},
    vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec3 v;uniform vec3 zen,edge;uniform float brightness,clockTime;
+   fragmentShader:`varying vec3 v;uniform vec3 zen,edge,sunDir;uniform float brightness,clockTime,beam;
    float hash(vec2 p){return fract(sin(dot(p,vec2(36.2,13.72)))*4382.31);}
    float noise(vec2 p){vec2 i=floor(p),u=smoothstep(0.,1.,fract(p));return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
    void main(){vec3 d=normalize(v);vec2 uv=d.xz/(.1+max(d.y,0.))*2.5+vec2(clockTime*.0028,clockTime*.0012);float c=noise(uv)*.6+noise(uv*2.7)*.3+noise(uv*7.)*.1;
-   vec3 col=mix(edge,zen,smoothstep(0.,.78,d.y));col=mix(col,vec3(1.,.97,.93),brightness*.86*smoothstep(.54,.81,c)*smoothstep(.02,.25,d.y));
-   float sunGlow=pow(max(0.,dot(d,normalize(vec3(.52,.72,.61)))),24.);
-   col+=vec3(1.,.92,.76)*sunGlow*.28*brightness;
+   vec3 col=mix(edge,zen,smoothstep(0.,mix(.78,.38,(1.-smoothstep(.15,.56,sunDir.y))*beam),d.y));col=mix(col,vec3(1.,.97,.93),brightness*.86*smoothstep(.54,.81,c)*smoothstep(.02,.25,d.y));
+   float alignment=clamp(dot(d,sunDir),0.,1.);
+   vec3 glow=mix(vec3(1.,.48,.16),vec3(1.,.92,.76),smoothstep(.12,.55,sunDir.y));
+   col+=glow*(pow(alignment,14.)*.36+pow(alignment,280.)*.76)*beam;
+   col=mix(col,vec3(1.,.98,.89),smoothstep(.99988,.99995,alignment)*beam);
    if(brightness<.2)col=mix(col,vec3(.085,.134,.21),smoothstep(.37,.83,c)*.63*smoothstep(.01,.32,d.y));
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
@@ -1306,7 +1315,6 @@ export async function makeScene(canvas,onStage){
    fg.setIndex(winter?winterIndex:leafyIndex)
    paintCrowns(season)
    treeTex.needsUpdate=true
-   shMat.opacity=winter?.34:season==='summer'?.86:.68
    cover.instanceMatrix.array.set(allTops)
    for(let i=0;i<n;i++){
     if(winter&&!evergreen[i])cover.instanceMatrix.array.fill(0,i*16,i*16+16)
@@ -1351,7 +1359,7 @@ export async function makeScene(canvas,onStage){
   [179.55,289,8,0],[192,289,8,0],[233,305,8,0],[227,310,7,0],
   ...[239,249,265,277,290].map(z=>[224.2,z,7.4,0]),
   ...[155,174,193,213].map(x=>[x,313.5,8,0]),
-  ...streetTrees,...surroundings.southTrees
+  ...streetTrees,...surroundings.streetTrees
  ])
  // White plaster returns around the classroom end wall at each west-block stair landing.
  const plaster=mats.find(m=>m.name==='西楼白灰.191')
@@ -1452,51 +1460,68 @@ export async function makeScene(canvas,onStage){
    glints.instanceMatrix.needsUpdate=true
  })
  scene.add(glow)
- let lightPeriod=0
+ scene.fog=new T.FogExp2()
+ let lightPeriod=-1,minute=430
+ const tint=new T.Color()
  function daylight(){
   const winter=seasonName==='winter',summer=seasonName==='summer',autumn=seasonName==='autumn'
-  const u=sky.material.uniforms,i=lightPeriod
-  const [c,p,,,,fog,zen,density,cloud]=themes[i]
-  const daytime=i===0
-  sun.color.set(daytime&&winter?0xfff8f0:daytime&&autumn?0xffdfa8:c)
-  sun.intensity=daytime&&winter?2.04:p
-  sun.position.set(i===1?-510:330,i===1?222:winter?285:summer?610:autumn?385:470,392)
-  u.zen.value.set(daytime&&winter?0x92acc6:daytime&&summer?0x327fd0:zen)
-  u.edge.value.set(fog)
-  u.brightness.value=cloud
-  scene.fog.base=density*(winter?1.12:1)
+  const u=sky.material.uniforms,smooth=T.MathUtils.smoothstep
+  // Campus coordinates: east +X, south +Z. A lower winter arc gives longer shadows.
+  const noon=T.MathUtils.degToRad(winter?40:summer?79:autumn?53:64)
+  const hour=(minute-370)*Math.PI/730
+  const height=Math.sin(hour)*Math.sin(noon)
+  const warm=1-smooth(height,.19,.72),night=smooth(minute,1082,1140)
+  const beam=smooth(height,-.02,.20)
+  const direction=u.sunDir.value
+  direction.set(Math.cos(hour),Math.max(.075,height),Math.sin(hour)*Math.cos(noon)).normalize()
+  if(minute>=1140)direction.set(.48,.68,.55).normalize()
+  sun.position.copy(sun.target.position).addScaledVector(direction,700)
+  const mix=(color,day,dusk,dark)=>color.set(day).lerp(tint.set(dusk),warm).lerp(tint.set(dark),night)
+  mix(sun.color,winter?0xfff8f0:autumn?0xffe6c0:0xfff0db,0xffb071,0xb6ceff)
+  sun.intensity=(winter?2.04:2.48)*beam+.40*smooth(minute,1140,1170)
+  sun.shadow.intensity=.90-.14*warm-.34*night
+  mix(hemi.color,0xdaf0ff,0xc4d7ff,0xa7cafa)
+  mix(hemi.groundColor,0xd8c9ae,0xefbd95,0x9596b0)
+  hemi.intensity=1.24-.05*warm-.73*night
+  mix(u.zen.value,winter?0x92acc6:summer?0x327fd0:0x4b96df,0x727fbc,0x071326)
+  mix(u.edge.value,0xcce4f5,minute<735?0xffd4ad:0xffb483,0x35485d)
+  u.brightness.value=1-.32*warm-.654*night
+  u.beam.value=smooth(height,0,.12)
+  if(forest.leafMat){
+   mix(forest.leafMat.color,0xffffff,0xffedda,0x8297ab)
+   forest.leafMat.emissive.set(0x0c1a1c).multiplyScalar(night)
+   mix(forest.topMat.color,0xffffff,0xffe9d0,0x758c9d)
+   forest.shadows.material.opacity=(winter?.24:summer?.64:.49)*(1-.53*warm)*(1-night)
+  }
+  evening.value=smooth(minute,1010,1140)
+  for(const m of lamps){
+   const fixture=/灯罩|檐灯/.test(m.name)
+   m.emissiveIntensity=evening.value*(fixture?3.2:1.12)
+  }
+  scene.fog.color.copy(u.edge.value)
+  scene.fog.base=(.00074+.00041*warm+.00080*night)*(winter?1.12:1)
+  renderer.toneMappingExposure=1.05-.03*warm-.06*night
+  renderer.shadowMap.needsUpdate=true
  }
- const themes=[
-   [0xfff0d4,2.48,0xdaf0ff,0xd8c9ae,1.24,0xcce4f5,0x4b96df,.00074,1],
-   [0xffae63,2.45,0xffe2ca,0xe8b094,1.22,0xffd4ae,0x7781be,.00115,.68],
-   [0xb6ceff,.40,0xa7cafa,0x9596b0,.46,0x35485d,0x071326,.00195,.026]]
- function light(i){
-   renderer.toneMappingExposure=[1.05,1.02,.96][i]
+ function light(i,m=430){
+   // Reuse the static map between clock ticks and once the moon has risen.
+   const next=Math.min(m,1170)
+   if(minute===next&&lightPeriod===i)return
+   minute=next
+   daylight()
+   if(lightPeriod===i)return
+   lightPeriod=i
    glow.visible=i===2
    gate?.setTheme(i)
    gold?.emissive.set([0x492900,0x865015,0xffbd49][i])
    surroundings.setTheme(i)
    classrooms.setTheme(i)
    hall.setTheme(i)
-   if(forest.leafMat){
-     forest.leafMat.color.set([0xffffff,0xffd9b0,0x8297ab][i])
-     forest.leafMat.emissive.set(i===2?0x0c1a1c:0)
-   }
-   if(forest.topMat)forest.topMat.color.set([0xffffff,0xffd4aa,0x758c9d][i])
-   if(forest.shadows)forest.shadows.visible=i!==2
    if(mirror)mirror.material.uniforms.color.value.set([0x4b7064,0x4d4b30,0x142629][i])
-   const [,,up,down,b,fog,,density]=themes[i]
-   hemi.color.set(up);hemi.groundColor.set(down);hemi.intensity=b
-   scene.fog=new T.FogExp2(fog,density);scene.fog.base=density
-   lightPeriod=i;daylight()
-   evening.value=[0,.21,1][i]
    for(const m of lamps){
-     const fixture=/灯罩|檐灯/.test(m.name)
      m.emissive.set(m.name==='自习窗灯'?0xfff2d4:m.name==='灯罩'?0xffecd2:m.name==='礼堂檐灯'?0xffae48:0xffc481)
-     m.emissiveIntensity=evening.value*(fixture?3.2:1.12)
    }
    if(mirror)mirror.forceUpdate=true
-   renderer.shadowMap.needsUpdate=true
  }
  // Start linking materials for close views after the first frame, before a camera flight.
  if(renderer.extensions.has('KHR_parallel_shader_compile')){
@@ -1538,10 +1563,14 @@ export async function makeScene(canvas,onStage){
   groundTint=season==='autumn'?0xad965e:season==='summer'?0x648358:0x7d9978
   for(const item of planting)item.m.color.copy(item[season])
   daylight()
-  renderer.shadowMap.needsUpdate=true
  }
  light(0)
- return {encounter,hitsDoor:gate.hitsDoor,hitsCar:roadTraffic.hitsCar,ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null,riding=false){
+ const updateShadows=actorShadows(renderer,scene,sun,mats.filter(m=>!m.transparent))
+ function render(focus){
+  updateShadows(focus)
+  renderer.render(scene,camera)
+ }
+ return {render,encounter,hitsDoor:gate.hitsDoor,hitsCar:roadTraffic.hitsCar,ground:floorHeight,wardrobe,setSeason,setSnow,scene,camera,renderer,buildings,surfaces,pillars,studioCameraBoxes,classrooms,hall,light,draw(t,walking=false,dt=.016,player=null,riding=false){
    roadTraffic.update(t,player,riding)
    ground.material.color.set(groundTint).lerp(cityGround,T.MathUtils.smoothstep(camera.position.y,70,345)*(1-evening.value))
    scene.fog.density=scene.fog.base*Math.min(1,700/Math.max(700,camera.position.y*1.32))
@@ -1566,6 +1595,6 @@ export async function makeScene(canvas,onStage){
    }
    gate.update(t,dt,player,encounter.active)
    for(const room of studios)room.visible=camera.position.distanceTo(room.position)<55
-   time.value=t;sky.position.copy(camera.position);students.update(t,player,encounter.active);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);renderer.render(scene,camera)
+   time.value=t;sky.position.copy(camera.position);students.update(t,player,encounter.active);moves.forEach(f=>f(t));classrooms.update(t,camera,frustum,dt);hall.update(t,camera);render(player)
  }}
 }

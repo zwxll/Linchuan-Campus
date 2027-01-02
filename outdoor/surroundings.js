@@ -388,10 +388,10 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     face(w*.31,6.9,2.65,1.3,h+.32,0xadaea8,0)
   }
 
-  // North: angled street front follows the two fence lines around the tennis courts.
+  // Keep the first storefront behind the rounded canal bank at (-278,-112).
   const taupe=[0xc1afa2,0xd4c8b5,0xb3b1a8,0xc9b5ac]
   for(const [x,z,a,w,floors,k] of [
-    [-286,-112,.61,29,6,3],[-257,-126,.44,27,6,2],[-230,-139,.44,30,7,0],[-201,-153,.44,31,7,0],
+    [-291,-123,.44,26,6,3],[-257,-126,.44,27,6,2],[-230,-139,.44,30,7,0],[-201,-153,.44,31,7,0],
     [-170,-165,.06,28,7,3],[-134,-151,-1.06,21,6,2],[-121,-129,-1.06,23,8,1],
     [-108,-106,-1.06,26,7,2]
   ]){
@@ -454,30 +454,232 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
     }
   }
 
-  // East: shop podium, cream low-rise homes with slate dormers, then towers.
+  // The crosswalk at z=41 leads to a narrow residential street across 才都大道.
+  // City instances start 1.7 m below the street surface.
+  const lane=41, grade=1.7
+  // Concrete panels across the side street, with narrow expansion joints.
+  addSolid(385,lane,194,7.6,grade-.04,0x8f8d85)
+  for(let i=0;i<40;i++){
+    const concrete=[0xbcbab4,0xb8b7b1,0xbab9b4,0xb6b5af][i%4]
+    addSolid(288+(i+.5)*4.85,lane,4.81,7.6,.10,concrete,grade-.13)
+  }
+  for(const side of [-1,1]){
+    addSolid(385,lane+side*5.1,194,2.6,grade+.08,0xb6afa2)
+    addSolid(385,lane+side*3.89,194,.18,.14,0xd5cebd,grade-.03)
+  }
+  // Connect to the next block instead of ending the road against a facade.
+  addSolid(486,lane,8,150,grade-.03,0x585957)
+  const walkEnd=317
+  for(const [start,end] of [[-73,34.6],[47.4,walkEnd]]){
+    const mid=(start+end)/2,len=end-start
+    const backEnd=Math.min(167,end)
+    addSolid(385,(start+backEnd)/2,194,backEnd-start,grade,0x99978b)
+    addSolid(291,mid,6,len,.11,0xbeb7a9,grade)
+    addSolid(288.14,mid,.28,len,.16,0xd3cdbc,grade)
+  }
+  addSolid(299,-19.2,10,107.6,.085,0x76805a,grade)
+  addSolid(300.5,(47.4+walkEnd)/2,13,walkEnd-47.4,.11,0xbeb7a9,grade)
+  for(let i=0;i<6;i++)addSolid(292,lane+(i-2.5)*1.2,3.8,.49,.018,0xeeeade,grade-.03)
+  // White crossing bars must stay above the avenue at the oblique gate view.
+  for(let i=0;i<17;i++)addSolid(262.5+1.45*i,lane,.65,6,.02,0xe2dfcf,grade-.03)
+  for(const x of [266,270,279,283])for(let z=-51;z<140;z+=9){
+    if(Math.abs(z-lane)>6)addSolid(x,z,.14,3,.02,0xe2dfcf,grade-.03)
+  }
+  // Street trees on the campus bank stand on a level verge beside the gate apron.
+  for(const [a,b] of [[-73,15],[54,167]])addSolid(251,(a+b)/2,20,b-a,grade-.04,0x78835e)
+  const gables=[]
+  const slate=0x435f70,cream=0xe9e0ca
+  // Red lower storeys, ivory upper floors, south-facing glazed balconies.
+  function residence(x,z,w,floors,brick){
+    const h=floors*3.1,cap=grade+h
+    addSlab(x,z,w,14,h-9.3,brick,grade)
+    addSlab(x,z,w,14,9.3,cream,cap-9.3)
+    addSolid(x,z,w+.65,14.8,.33,ivory,cap)
+    addHip(x,z,w+1,15,2.7,slate,cap+.33)
+    addSolid(x-w*.24,z-1,4,4.6,4.2,ivory,cap)
+    addSolid(x-w*.24,z-1,4.3,4.9,.18,smoke,cap+4.2)
+    const west=x-w/2
+    for(const [y,level,col] of [[grade,h-9.3,brick],[cap-9.3,9.3,cream]]){
+      addSolid(west-.12,z,.32,14,level,col,y)
+      for(const dz of [-5.7,-1.5,5.7])addSolid(west-.32,z+dz,.18,.23,level,stone,y)
+    }
+    for(let f=0;f<floors;f++){
+      const y=grade+3.1*f
+      addSolid(west-.31,z+2,.12,1.4,1.48,smoke,y+.82)
+      addSolid(west-.39,z+2,.08,.09,1.5,stone,y+.81)
+      addSolid(west-.32,z+6,.16,2.1,1.75,smoke,y+.73)
+      addSolid(west-.36,z+6,.38,2.45,.16,ivory,y+.57)
+    }
+    for(const v of [cap-9.3,cap-.38])addSolid(west-.32,z,.29,14.1,.24,ivory,v)
+    const bays=Math.round(w/6),width=w/bays
+    for(let i=0;i<bays;i++){
+      const bx=west+width*(i+.5),out=i%3===1?.36:1.14
+      for(let f=0;f<floors;f++){
+        const y=grade+3.1*f
+        addSolid(bx,z+7+out/2,width-.32,out,3.1,f>=floors-3?cream:brick,y)
+        addSolid(bx,z+7.05+out,width-.64,.14,1.86,(f+i)%3?0x536166:0x737e7b,y+.82)
+        addSolid(bx,z+7.16+out,width-.18,.36,.16,ivory,y+.66)
+        for(const dx of [-.24,0,.24])addSolid(bx+dx*width,z+7.15+out,.095,.1,1.86,stone,y+.82)
+        if((i+f)%3===1)addSolid(bx+1.25,z+7.32+out,.88,.45,.56,ivory,y+.08)
+      }
+      if(i%3===1)continue
+      for(const [offset,col] of [[0,cream],[.24,slate]]){
+        gables.push({x:bx,y:h+1.26+offset,z:5.9+z,w:width+.38+offset,h:1.95,d:5.12-offset,col})
+      }
+    }
+  }
+  for(const [x,z,w,f] of [[333,22,42,9],[327,-7,38,10],[336,-37,46,10],[388,21,44,8],[385,-8,41,9],[447,22,46,8]]){
+    residence(x,z,w,f,z>0?0x995043:0x894c44)
+  }
+  // The north-side compound has no entrance onto the avenue.
+  addSolid(303,-20,.32,106,1.94,0xc5bfaf,grade)
+  addSolid(303,-20,.54,106,.18,0x877a70,grade+1.94)
+  for(let i=0;i<=19;i++)addSolid(303,-73+i*106/19,.52,.48,2.15,0x9e7059,grade)
+  function storefront(x,z,w,d,h,labels){
+    addSolid(x,z,d,w,h,0x72695d,grade)
+    const bays=Math.round(w/5),step=w/bays
+    for(let i=0;i<bays;i++){
+      const center=z-w/2+(i+.5)*step,front=x-d/2
+      addSolid(front-.1,center,.24,step-.26,h-1.12,0x324244,grade)
+      addSolid(front-.24,center,.12,.12,h-1.12,stone,grade)
+      addSolid(front-.22,center,.54,step-.07,1.1,[0x923d32,0x426355,0xb47539,0x39495a][i%4],grade+h-1.12)
+      if(!labels)addSolid(front-.51,center,.06,step*.6,.17,cream,grade+h-.57)
+    }
+    if(labels){
+      const canvas=document.createElement('canvas')
+      canvas.width=1024;canvas.height=64
+      const ctx=canvas.getContext('2d')
+      ctx.font='bold 40px "Microsoft YaHei", sans-serif'
+      ctx.textAlign='center';ctx.fillStyle='#fff7de'
+      labels.forEach((name,i)=>ctx.fillText(name,128+i*256,46))
+      const map=new T.CanvasTexture(canvas)
+      map.colorSpace=T.SRGBColorSpace
+      const sign=new T.Mesh(new T.PlaneGeometry(w,1.1),new T.MeshLambertMaterial({map,transparent:true,depthWrite:false}))
+      sign.rotation.y=-Math.PI/2
+      sign.position.set(x-d/2-.52,h-.57,z)
+      group.add(sign)
+    }
+  }
+  // Three-storey shophouses between the sidewalk and the apartment blocks.
+  const labels=[
+    ['文具书店','便利店','早餐铺','图文打印'],
+    ['米粉店','水果店','烘焙坊','眼镜店'],
+    ['面馆','茶饮店','小吃店','文体用品'],
+    ['家常菜','生鲜店','糕点铺','理发店'],
+    ['早点铺','校园书屋','牛肉面','文具店'],
+    ['小超市','鲜花店','照相馆','快餐店'],
+    ['馄饨馆','烘焙坊','水果铺','体育用品'],
+    ['米粉店','眼镜店','包子铺','图文打印'],
+    ['便利店','茶饮店','面馆','美术用品'],
+    ['书店','小吃店','鲜果店','理发店'],
+    ['家常菜','文具店','糕点铺','杂货铺'],
+    ['早餐铺','牛肉面','便利店','照相馆'],
+    ['米粉店','鲜花店','烘焙坊','书店']
+  ]
+  for(let i=0;i<labels.length;i++){
+    const z=61+i*20,h=[3.75,4.05,3.85,3.95][i%4]
+    storefront(301.5,z,19.96,7,h,labels[i])
+    addSolid(301.5,z,7.6,20,.19,ivory,grade+h)
+    const wall=[0xeadcc4,0xd6c3ac,0xe6d5ba,0xd9cebb][i%4],upper=h+.19,roof=upper+6.2
+    addSolid(301.5,z,7,20,6.2,wall,grade+upper)
+    addSolid(301.5,z,7.25,20,.15,ivory,grade+upper+3)
+    addSolid(301.5,z,7.8,20,.2,ivory,grade+roof)
+    gables.push({x:301.5,y:roof+.95,z,w:7.8,h:1.5,d:20,col:slate})
+    addSolid(301.5,z,.24,20,.14,0x344a58,grade+roof+1.62)
+    addSolid(297.25,z,1.45,19.96,.13,cream,grade+h-1.22)
+    for(let j=0;j<4;j++){
+      const bay=z-7.5+j*5
+      for(const y of [grade+upper+.76,grade+upper+3.86]){
+        addSolid(297.94,bay,.16,3.4,1.83,ivory,y)
+        addSolid(297.84,bay,.09,3.18,1.63,0x495f69,y+.1)
+        for(const offset of [-.78,.78])addSolid(297.78,bay+offset,.06,.08,1.67,ivory,y+.08)
+        addSolid(297.8,bay,.46,3.6,.14,stone,y-.08)
+      }
+      addSolid(297.85,bay-2.5,.36,.25,h-1.22,stone,grade)
+      for(const side of [-1,1]){
+        addSolid(297.75,bay+side*.9,.12,.09,h-1.22,ivory,grade)
+        addSolid(297.74,bay+side*1.63,.1,1.39,h-1.78,smoke,grade+.52)
+        addSolid(297.73,bay+side*1.63,.21,1.42,.42,stone,grade+.1)
+      }
+    }
+  }
+  for(let z=58;z<=walkEnd;z+=16){
+    addSolid(292,z,1.8,1.8,.07,stone,grade+.11)
+    addSolid(292,z,1.54,1.54,.02,0x635545,grade+.18)
+  }
+  // Slim corner apartment with shops below, then the lower dormer-roofed row.
+  for(const [x,z,w,f,col] of [[316,59,16,9,0x9c594a],[323,85,17,10,0xdac7a6]]){
+    const h=4.8+3.1*f
+    storefront(x,z,w,16,4.8)
+    addSlab(x,z,16,w,h-4.8,col,grade+4.8)
+    addSolid(x-8.1,z,.25,w,h-4.8,col,grade+4.8)
+    addSolid(x-8.3,z,.28,2.65,h-4.8,0x686968,grade+4.8)
+    addSolid(x-8.22,z,.56,w,3.1,cream,grade+h-3.1)
+    addSolid(x-3,z,5,6,3.1,cream,grade+h)
+    addHip(x-3,z,5.6,6.6,1.65,slate,grade+h+3.1)
+    for(const y of [4.8,h-3.1,h])addSolid(x,z,17,w+1,.4,ivory,grade+y)
+    for(const side of [-1,1]){
+      addSolid(x-8.22,z+side*(w/2-1),.55,1.32,h-4.8,cream,grade+4.8)
+      for(let f0=0;f0<f;f0++){
+        const y=grade+5+3.1*f0
+        addSolid(x-8.54,z+side*4,.14,3.25,2.38,0x485e64,y+.18)
+        addSolid(x-8.63,z+side*4,.08,.12,2.38,ivory,y+.18)
+        addSolid(x-8.6,z+side*4,1.24,3.45,.2,stone,y)
+        addSolid(x-9.15,z+side*4,.14,3.42,.85,smoke,y+.18)
+      }
+    }
+    addHip(x,z,17,w+1,2.6,slate,grade+h+.4)
+  }
+  for(const z of [110,132,154]){
+    storefront(318,z,21.9,17,4.1)
+    addSolid(318,z,17.5,22,.36,ivory,grade+4.1)
+    addSlab(318,z,15,20,15.5,0xe4d6b8,grade+4.46)
+    addHip(318,z,16,21,4,slate,grade+19.96)
+    for(const dz of [-6,0,6]){
+      addSolid(312,z+dz,3.2,2.6,2.3,cream,grade+19.96)
+      addSolid(310.35,z+dz,.15,1.42,1.5,smoke,grade+20.2)
+      addHip(312,z+dz,3.6,3,1.15,0x384d5b,grade+22.26)
+    }
+  }
+  for(const x of [358,402,448])for(const z of [57,84,111,138]){
+    const h=z===57?21:16+(x+z)%8
+    addSlab(x,z,36,14,h,0xdac9b0,grade)
+    addHip(x,z,37,15,3,slate,grade+h)
+  }
+  for(const [x,z,h] of [[574,50,54],[609,155,84],[535,152,63],[571,123,79],[558,181,68],[572,-65,74],[624,9,76],[610,72,62],[387,-47,52],[451,-22,67],[449,-55,58],[510,10,69],[528,73,60],[509,119,78],[555,-31,75],[572,96,66]]){
+    addSlab(x,z,23,21,h,0xd4cabb)
+    addSolid(x,z,24,22,.58,stone,h)
+    for(const dz of [-7,7])addSlab(x-12,z+dz,3,5,h+2,ivory)
+  }
+
+  // The mast stands on the north verge, clear of both crosswalks.
+  const pole=0xc5c7bf
+  addSolid(296,29,.52,.52,24,pole,grade)
+  addSolid(296,29,1.2,1.2,3.2,stone,grade+16.2)
+  addSolid(296,29,.13,.13,5,pole,grade+23.9)
+  for(const side of [-1,1]){
+    addSolid(296,29+side*.83,.21,.52,2.2,smoke,grade+19.6)
+    addSolid(296,29+side*1.36,.14,2.65,.14,pole,grade+22)
+    addSolid(296,29+side*2.51,.42,.92,.23,ivory,grade+22.1)
+    for(let x=311;x<480;x+=32){
+      addSolid(x,lane+side*4.55,.15,.15,6.5,pole,grade)
+      addSolid(x,lane+side*3.91,.26,1.55,.15,ivory,grade+6.5)
+    }
+  }
+
   for(let i=0;i<20;i++){
-    const z=-268+i*30, blue=i>=7&&i<=14
-    const floors=blue?4:6+i%3, h=5+floors*3.1, w=blue?19:26
+    if(i>=7&&i<=14)continue
+    const z=-268+i*30, floors=6+i%3, h=5+floors*3.1, w=26
     addSolid(354,z,104,29.98,.09,0xa59f92)
     addShop(320,z,29.94,19,4.65,Math.PI/2)
     addSolid(320,z,30,19.6,.35,ivory,4.65)
-    addSlab(320,z,15,w,h-5,blue?0xe0d5b9:taupe[i%4],5)
-    if(blue){
-      addSolid(320,z,16,w+1,.32,ivory,h)
-      addHip(320,z,16,w+1,3.85,0x53697c,h+.32)
-      for(const side of [-1,1]){
-        addSolid(313.6,z+side*4,2.5,3,1.9,ivory,h+.32)
-        addSolid(312.3,z+side*4,.12,1.64,1.37,smoke,h+.5)
-        addHip(313.6,z+side*4,3.1,3.5,1,0x44586a,h+2.22)
-      }
-    }else{
-      addSolid(320,z,15.6,w+.6,.45,0x766961,h)
-      for(let j=0;j<floors;j++){
-        addSolid(312,z,1.25,w-4,2.9,ivory,5+j*3.1)
-        addSolid(311.3,z,.18,w-5,1.85,smoke,5.8+j*3.1)
-      }
-      for(let b=-2;b<=2;b++)addSolid(311.1,z+b*4,.35,.28,h-5,stone,5)
+    addSlab(320,z,15,w,h-5,taupe[i%4],5)
+    addSolid(320,z,15.6,w+.6,.45,0x766961,h)
+    for(let j=0;j<floors;j++){
+      addSolid(312,z,1.25,w-4,2.9,ivory,5+j*3.1)
+      addSolid(311.3,z,.18,w-5,1.85,smoke,5.8+j*3.1)
     }
+    for(let b=-2;b<=2;b++)addSolid(311.1,z+b*4,.35,.28,h-5,stone,5)
     addSlab(353,z,31,15,18+i%3*3,taupe[i%4])
     for(const x of [395,454]){
       if((i+(x===454?2:0))%6===0)continue
@@ -527,6 +729,9 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
   }
   for (const items of blocks.values()) commit(items, boxGeo, plainMat, false)
   commit(hipped, hipGeo, plainMat, false)
+  const gableGeo=new T.CylinderGeometry(1,1,1,3,1,false).rotateX(-Math.PI/2)
+    .scale(1/Math.sqrt(3),2/3,1).translate(0,-1/6,0)
+  commit(gables,gableGeo,plainMat)
   commit(shops, boxGeo, shopMat, false)
 
   // === OUTER BOULEVARD & PERIMETER STREET TREES (2 draw calls) ===
@@ -534,20 +739,28 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
   const pushT = (x, z, h = 8.2) => {
     if (!inPoly(x, z)) bTrees.push({ x, z, h })
   }
-  const southTrees = [[99,384,7.2,3],[111,384,7.2,3]]
+  const streetTrees = [[99,384,7.2,3],[111,384,7.2,3]]
   for (let x = -230; x <= 250; x += 15) {
-    if (x < 18 || x > 194) southTrees.push([x,362,7.8+rnd()*2.2,0])
+    if (x < 18 || x > 194) streetTrees.push([x,362,7.8+rnd()*2.2,0])
   }
   for (let z = -310; z <= 350; z += 16) {
-    if (z < 12 || z > 62) pushT(250, z, 8.2 + rnd() * 2.0)  // 才都大道 west curb
-    pushT(299, z, 8.2 + rnd() * 2.0)                        // 才都大道 east curb
+    if(z< -73||z>=167)pushT(250,z,8.2+rnd()*2)
+    else if(z<10||z>62)streetTrees.push([250,z,9+rnd()*2,0])
+    if(z>=51&&z<=walkEnd)streetTrees.push([292,z,5.5+rnd(),3])
+    else if(z< -73||z>walkEnd)pushT(299,z,8.2+rnd()*2)
+    else if(Math.abs(z-lane)>8)streetTrees.push([298,z,8+rnd()*2,3])
   }
   for (let i = 0; i < 18; i++) {
     const t = i / 17
     pushT(-182 - t * 110, 315 - t * 412, 8.0 + rnd() * 2.2)  // Outer west river bank
   }
   for(let z=-84;z<293;z+=8)pushT(westX(z)+18,z,9+rnd()*3)
-  for(let z=-240;z<320;z+=11)pushT(305,z,8+rnd()*2)
+  for(let z=-240;z< -73;z+=11)pushT(305,z,8+rnd()*2)
+  for(const z of [-59,-39,-11,7,16,25])streetTrees.push([301,z,7+rnd()*3,0])
+  for(let x=310;x<480;x+=14){
+    streetTrees.push([x,lane-5.6,7+rnd()*2,3],[x+4,lane+5.6,6+rnd()*2,0])
+  }
+  for(let z=27;z<56;z+=7)streetTrees.push([493,z,10+rnd()*3,0])
   let setSeason=()=>{},setSnow=()=>{}
   if (bTrees.length) {
     const tTrunks = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.26, 1, 7), new T.MeshLambertMaterial({ color: 0x4d3b2c }), bTrees.length)
@@ -598,7 +811,7 @@ export function buildSurroundings(scene, plan, closeDetails, pillars) {
   }
 
   return {
-    southTrees,setSeason,setSnow,
+    streetTrees,setSeason,setSnow,
     setTheme(i) {
       uNight.value = i === 2 ? 1.0 : i === 1 ? 0.28 : 0.0
       street.emissiveIntensity = uNight.value * .78

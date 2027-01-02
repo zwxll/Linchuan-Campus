@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {castActorShadow} from './actor-shadows.js'
 import {goalkeeper,defender} from './avatar.js'
 
 // Local coordinates run from the spot at z=0 to the goal line at z=-11.
@@ -23,6 +24,7 @@ export function football(scene,camera,player,resetInput){
  const ui=document.getElementById('football'),kick=ui.querySelector('#kick')
  const meter=ui.querySelector('progress'),message=ui.querySelector('output'),score=ui.querySelector('#kickScore')
  const ball=matchBall(),pitch=new T.Group(),keeper=goalkeeper(pitch)
+ castActorShadow(ball)
  scene.add(pitch);pitch.add(ball);pitch.visible=false
  const pickups=goals.map(g=>{
   const marker=new T.Group(),b=ball.clone()

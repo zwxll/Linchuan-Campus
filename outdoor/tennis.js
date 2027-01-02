@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {castActorShadow} from './actor-shadows.js'
 import {tableOpponent} from './avatar.js'
 
 // East court, beside the gate. Local Z points towards the player's baseline.
@@ -46,6 +47,7 @@ export function tennis(scene,camera,player,resetInput){
  westNet.position.x=-20.75
  court.add(meshNet,westNet)
  const ball=new T.Mesh(new T.SphereGeometry(.089,18,12),new T.MeshBasicMaterial({color:0xeaff29}))
+ castActorShadow(ball)
  const p=ball.position
  const shadow=new T.Mesh(new T.CircleGeometry(.13,24),new T.MeshBasicMaterial({color:0x142836,transparent:true,opacity:.55}))
  const ring=new T.Mesh(new T.RingGeometry(.34,.41,36),new T.MeshBasicMaterial({color:0xffdc55}))

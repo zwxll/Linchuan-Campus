@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {castActorShadow} from './actor-shadows.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Metres, Y up, local forward -Z. Articulation points are in the parent frame.
@@ -958,7 +959,8 @@ function student(root,girl,view,style=0,wardrobe){
  })
  return (t,phase,amount,ride,flight,remaining,run=0,first=false,lean=0,steer=0,step,jump=null,shot)=>{
   bike.fork.rotation.y=steer
-  head.visible=!first
+  // Hide the head from the eye camera without losing its silhouette.
+  if(head.layers.isEnabled(0)===first)head.traverse(o=>first?o.layers.disable(0):o.layers.enable(0))
   bike.frame.visible=ride
   const airB=jump&&!ride?T.MathUtils.clamp((jump.y||0)/.16,0,1):0
   const airDir=jump&&!ride?T.MathUtils.clamp((jump.vy||0)/5.4,-1,1):0
@@ -1324,6 +1326,7 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
  })
  for(const b of batches.values()){
   b.mesh=new T.InstancedMesh(b.geo,material,b.capacity)
+  castActorShadow(b.mesh)
   b.mesh.frustumCulled=false
   b.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(b.mesh)
@@ -1441,7 +1444,7 @@ export function campusStudents(scene,camera,frustum,wardrobe,ground){
 function shadowMaterial(){
  const shade=document.createElement('canvas');shade.width=shade.height=64
  const ctx=shade.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32)
- g.addColorStop(0,'#18132599');g.addColorStop(1,'#18132500');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
+ g.addColorStop(0,'#00000085');g.addColorStop(.46,'#00000035');g.addColorStop(1,'#00000000');ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
  return new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false})
 }
 
@@ -1452,6 +1455,7 @@ export function tableOpponent(parent){
  root.rotation.y=pi
  const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1.3,1.1),shadowMaterial()))
  shadow.rotation.x=-pi/2
+ castActorShadow(root)
  let phase=0
  return (x,y,z,paddle,step)=>{
   root.position.set(x,y,z);phase+=step*5
@@ -1479,6 +1483,7 @@ export function defender(parent,jersey){
   oval(arm,skin,s*.16,-.46,.13,.062)
   limbs.push({s,leg,arm})
  }
+ castActorShadow(rig)
  let stride=0
  return {root,track(ball,distance){
   stride+=distance*5
@@ -1514,6 +1519,7 @@ export function goalkeeper(parent){
   oval(arm,white,s*.59,0,.17,.12,.085,.065)
   arms.push(arm)
  }
+ castActorShadow(rig)
  return {rig,pose(side,u){
   rig.position.set(side*1.91*u,.86+.32*Math.sin(pi*u)-.26*u,-10.48)
   shade.position.set(rig.position.x,.004,-10.48)
@@ -1532,6 +1538,7 @@ export function makePlayer(scene,wardrobe){
  })
  const shadow=add(root,new T.Mesh(new T.PlaneGeometry(1,1),shadowMaterial()))
  shadow.rotation.x=-pi/2
+ castActorShadow(root)
  let phase=0,amount=0,stroke=0,run=0
  return {root,scale:id=>models[id].group.scale.x,
  shootPose(dt,id,shot,distance,jump){
@@ -1548,12 +1555,13 @@ export function makePlayer(scene,wardrobe){
   amount=T.MathUtils.damp(amount,distance>.001&&!remaining&&!flight&&!airJump?1:0,14,dt)
   if(airJump){
    const sc=Math.max(.55,1-jump.y*.38)
-   shadow.scale.set(1.32*sc,1.1*sc,1)
+   shadow.scale.set(1.08*sc,.84*sc,1)
    shadow.position.y=-jump.y
   }else{
-   shadow.scale.set(ride?.92:1.32,ride?2.48:1.1,1)
+   shadow.scale.set(ride?.92:1.08,ride?2.48:.84,1)
    shadow.position.y=0
   }
+  shadow.material.opacity=airJump?Math.max(.10,1-jump.y):1
   shadow.visible=!flight
   models.forEach(({group},i)=>group.visible=i===id)
   const lean=first?T.MathUtils.smoothstep(tilt,.92,1.5):0

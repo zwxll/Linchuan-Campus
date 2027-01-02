@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {castActorShadow} from './actor-shadows.js'
 
 // Match the south-facing end of the easternmost court in each group.
 export const hoops=[
@@ -33,7 +34,7 @@ export function basketball(scene,camera,player,focus,move,resetInput){
  ink.fillStyle='#382619';ink.fillRect(0,126,512,4)
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
  const ball=new T.Mesh(new T.SphereGeometry(radius,32,20),new T.MeshStandardMaterial({map,roughness:.8}))
- ball.castShadow=true;ball.visible=false;scene.add(ball)
+ castActorShadow(ball);ball.visible=false;scene.add(ball)
  // One pickup per court. Keep the same mesh and material for the held ball.
  const pickups=hoops.map(h=>{
   const mesh=ball.clone()
